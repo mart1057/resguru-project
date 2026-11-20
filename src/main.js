@@ -28,6 +28,24 @@ import Avatar from '@/components/Avatar.vue';
 
 
 
+// Every write (POST/PUT/PATCH/DELETE) to the API carries the signed-in user's
+// token, because the backend guards the building routes by who the user is
+// (global::is-record-building-staff). Reads are left as they were. Login and
+// the /users routes are skipped on purpose: they must not change role, and
+// tenants/admins are created through /users.
+axios.interceptors.request.use((config) => {
+  const method = String(config.method || 'get').toLowerCase()
+  const url = String(config.url || '')
+  const isWrite = ['post', 'put', 'patch', 'delete'].includes(method)
+  const isApi = url.startsWith('https://api.resguru.app/api')
+  const skip = /\/api\/(auth|users)(\/|\?|$)/.test(url)
+  if (isWrite && isApi && !skip && !(config.headers && config.headers.Authorization)) {
+    const jwt = store.state.jwt
+    if (jwt) config.headers = { ...config.headers, Authorization: 'Bearer ' + jwt }
+  }
+  return config
+})
+
 Vue.config.productionTip = false
 Vue.use(Vuesax).use(IconsPlugin).use(BootstrapVue).use(VueApexCharts)
 Vue.use(VueMaterial)

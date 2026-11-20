@@ -59,8 +59,11 @@ export default new Vuex.Store({
       }
 
       try {
+        // The signed-in user's own record, read with their token (the public
+        // /users/:id read exposed every user's personal data to anyone).
         const detailRes = await fetch(
-          'https://api.resguru.app/api/users/' + auth.data.user.id + '?populate=*'
+          'https://api.resguru.app/api/users/me?populate=*',
+          { headers: { Authorization: 'Bearer ' + auth.data.jwt } }
         )
         const detail = await detailRes.json()
 

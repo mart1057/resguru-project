@@ -1201,8 +1201,11 @@ export default {
           data: {
             tenant_bill: this.partialPaymentForm.invoiceID,
             user_sign_contract: this.partialPaymentForm.userID,
-            bankName: this.partialPaymentForm.accountBankName,
-            accountBankName: this.partialPaymentForm.bankName,
+            // bankName = the bank picked in the dialog; payerName = who transferred.
+            // (They were swapped, and accountBankName is not in the schema so the
+            // bank was dropped by the API.)
+            bankName: this.partialPaymentForm.bankName,
+            payerName: this.partialPaymentForm.accountBankName,
             amount: this.partialPaymentForm.amount,
             paymentDate: this.partialPaymentForm.paymentDate,
             paymentTime: this.partialPaymentForm.paymentTime,

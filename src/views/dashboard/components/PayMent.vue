@@ -77,7 +77,9 @@
                                 ?.firstName }} {{ tr.user_sign_contract?.users_permissions_user?.lastName }}
                         </vs-td>
                         <vs-td>
-                            {{ convertDateNoTime(tr.createdAt) }}
+                            <!-- Move-in date of the current contract. Was the room's own createdAt,
+                                 so every room (even vacant ones) showed the date it was created. -->
+                            {{ hasTenant(tr) && tr.user_sign_contract.checkInDate ? convertDateNoTime(tr.user_sign_contract.checkInDate) : '-' }}
                         </vs-td>
                         <vs-td>
                             <div class="flex items-center justify-start">

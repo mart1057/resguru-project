@@ -105,7 +105,7 @@
                 <div class="flex mt-[4px] w-[70%]">
                     <div class="mt-[8px]">
                         <div v-for="(label, index) in label2" :key="index" class="flex items-center mt-[2px]">
-                            <div class="w-[12px] h-[12px] rounded-[100px] mr-[8px]" :style="{ 'background-color': expenseColors[index % expenseColors.length] }"></div>
+                            <div class="w-[12px] h-[12px] rounded-[100px] mr-[8px]" :style="{ 'background-color': expenseColor(index) }"></div>
                             <div class="text-[12px] text-[#5C6B79]">{{ label }}</div>
                         </div>
                     </div>
@@ -328,9 +328,9 @@
                             <vs-th>
                                 วันที่ออกใบเสร็จ
                             </vs-th>
-                            <!-- <vs-th>
-                                ห้อง
-                            </vs-th> -->
+                            <vs-th>
+                                เลขที่ห้อง
+                            </vs-th>
                             <vs-th>
                                 ค่าห้อง
                             </vs-th>
@@ -359,9 +359,9 @@
                             <vs-td>
                                 {{ convertDateNoTime(tr.attributes.createdAt) }}
                             </vs-td>
-                            <!-- <vs-td>
-                                Room Number
-                            </vs-td> -->
+                            <vs-td>
+                                {{ tr.attributes.room && tr.attributes.room.data ? tr.attributes.room.data.attributes.RoomNumber : '-' }}
+                            </vs-td>
                             <vs-td>
                                 {{ $formatNumber(tr.attributes.roomPrice) }}
                             </vs-td>
@@ -378,7 +378,9 @@
                                 {{ $formatNumber(tr.attributes.otherPrice) }}
                             </vs-td>
                             <vs-td>
-                                {{ $formatNumber(tr.attributes.total) }}
+                                <!-- Actual amount received on this receipt. `total` is the bill total
+                                     and does not match the columns for a partial payment. -->
+                                {{ $formatNumber(tr.attributes.paidAmount != null ? tr.attributes.paidAmount : tr.attributes.total) }}
                             </vs-td>
                         </vs-tr>
                     </template>
@@ -717,7 +719,7 @@ export default {
                         },
                     },
                 },
-                colors: this.label2.map((_, index) => this.expenseColors[index % this.expenseColors.length])
+                colors: this.label2.map((_, index) => this.expenseColor(index))
 
                 // noData: {
                 //     text: this.loading ? "Loading..." : "No Data",
@@ -791,18 +793,35 @@ export default {
             // (already sorted with "other" last), not a fixed 4-item list -
             // this building has 7 types, and a hardcoded subset silently
             // dropped amounts for any type not in it.
+            // Expense types are a shared list that contains spelling variants
+            // (ค่าอินเตอร์เน็ต / ค่าอินเทอร์เน็ต); fold them into one category so the
+            // legend and the chart do not show the same thing twice.
             const totalsByType = {};
             this.expense.forEach((item) => {
                 const typeName = item.attributes.building_expense_type.data
                     ? item.attributes.building_expense_type.data.attributes.expenseTypeName
                     : null;
                 if (!typeName) return;
+                const key = this.normalizeExpenseTypeName(typeName);
                 const amount = parseFloat(item.attributes.amount || 0);
-                totalsByType[typeName] = (totalsByType[typeName] || 0) + amount;
+                totalsByType[key] = (totalsByType[key] || 0) + amount;
             });
-            const categoryNames = this.expenseType.map((t) => t.attributes.expenseTypeName);
+            const categoryNames = [];
+            this.expenseType.forEach((t) => {
+                const key = this.normalizeExpenseTypeName(t.attributes.expenseTypeName);
+                if (!categoryNames.includes(key)) categoryNames.push(key);
+            });
             this.label2 = categoryNames;
             this.data2 = categoryNames.map((type) => totalsByType[type] || 0);
+        },
+        normalizeExpenseTypeName(name) {
+            return String(name || '').trim().replace('อินเตอร์เน็ต', 'อินเทอร์เน็ต');
+        },
+        // First 8 categories keep the brand palette; more than that get generated
+        // distinct hues instead of cycling (cycling made 3 pairs share a colour).
+        expenseColor(index) {
+            if (index < this.expenseColors.length) return this.expenseColors[index];
+            return `hsl(${(index * 47) % 360}, 62%, 48%)`;
         },
         getExpense(m,y) {
             const loading = this.$vs.loading()

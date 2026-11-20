@@ -1066,6 +1066,7 @@
 </template>
 <script>
 import axios from "axios";
+import { authHeaders } from "@/utils/authHeaders";
 import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import download from "downloadjs";
 import fontkit from "@pdf-lib/fontkit";
@@ -1675,14 +1676,18 @@ export default {
         return;
       }
       const loading = this.$vs.loading();
+      // Staff-only lookup (the old public /users search exposed everyone's personal data).
       fetch(
-        `https://api.resguru.app/api/users?filters[email][$eq]=${encodeURIComponent(
+        `https://api.resguru.app/api/tenant-lookup?buildingid=${this.$store.state.building}&email=${encodeURIComponent(
           email
-        )}`
+        )}`,
+        { headers: authHeaders().headers }
       )
         .then((response) => response.json())
         .then((resp) => {
-          if (Array.isArray(resp) && resp.length > 0) {
+          if (resp && resp.error) {
+            this.$showNotification("danger", "ค้นหาผู้เช่าไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่แล้วลองอีกครั้ง");
+          } else if (Array.isArray(resp) && resp.length > 0) {
             this.applyUserToForm(resp[0]);
             this.$showNotification("success", "พบผู้เช่าในระบบ");
           } else {
@@ -1746,9 +1751,10 @@ export default {
         this.applyUserToForm(bookedUser);
       } else if (idCard) {
         fetch(
-          `https://api.resguru.app/api/users?filters[idCard][$eq]=${encodeURIComponent(
+          `https://api.resguru.app/api/tenant-lookup?buildingid=${this.$store.state.building}&idCard=${encodeURIComponent(
             idCard
-          )}`
+          )}`,
+          { headers: authHeaders().headers }
         )
           .then((response) => response.json())
           .then((resp) => {

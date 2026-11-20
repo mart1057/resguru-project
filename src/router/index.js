@@ -15,6 +15,7 @@ import Payment from '@/views/payment/PayMent'
 import PaymentDetail from '@/views/payment/components/PaymentDetail'
 import  Setting from '@/views/setting/Setting'
 import Plan from '@/views/plans/Plan'
+import Support from '@/views/support/Support.vue'
 import RoomLayout from '@/views/login-register/RoomLayout.vue'
 import GeneralDormInfo from '@/views/login-register/GeneralDormInfo.vue'
 import CreateDormSteps from '@/views/login-register/CreateDormSteps.vue'
@@ -162,6 +163,15 @@ const routes = [
     path: '/plan',
     name: 'plan',
     component:Plan
+  },
+  {
+    path: '/support',
+    name: 'support',
+    component: Support,
+    meta: {
+      title:'ติดต่อทีม Support',
+      desc:'ติดต่อทีม Support'
+    }
   },
   {
     path: '*',

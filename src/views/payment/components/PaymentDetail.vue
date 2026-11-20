@@ -617,6 +617,13 @@
                         <vs-input disabled v-model="tr.attributes.vat" />
                       </div>
                     </div>
+                    <div>
+                      <!-- Old unpaid balance rolled into this bill by the backend (already inside the total). -->
+                      <label class="text-xs text-gray-500">ยอดค้างยกมา (หนี้เก่า)</label>
+                      <div>
+                        <vs-input disabled :value="tr.attributes.carriedDebt || 0" />
+                      </div>
+                    </div>
                     <div class="flex items-end">
                       <vs-button
                         :id="'saveButton' + tr.id"
@@ -779,6 +786,7 @@
                                 Ref: Invoice Number
                             </vs-th> -->
               <vs-th> ธนาคาร </vs-th>
+              <vs-th> ชื่อผู้โอน </vs-th>
               <vs-th> หลักฐาน </vs-th>
               <vs-th> จำนวนเงิน </vs-th>
               <vs-th> สถานะ </vs-th>
@@ -796,6 +804,9 @@
                             </vs-td> -->
               <vs-td>
                 {{ tr.attributes.bankName }}
+              </vs-td>
+              <vs-td>
+                {{ tr.attributes.payerName || '-' }}
               </vs-td>
               <vs-td>
                 <div v-if="tr.attributes.evidence?.data">
@@ -1320,8 +1331,21 @@
           </tr>
         </thead>
         <tbody>
-          <tr>
+          <tr v-if="Number(approvePaymentForm.carryOverAmount) > 0">
             <td class="p-2 border text-center">1</td>
+            <td class="p-2 border">ยอดค้างยกมา (หนี้เก่า)</td>
+            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.carryOverAmount) }}</td>
+            <td class="p-2 border text-right">-</td>
+            <td class="p-2 border text-right">
+              <input
+                class="w-full h-[36px] rounded-[8px] pl-[8px] pr-[8px] text-custom text-right bg-white"
+                v-model="approvePaymentForm.carryOverAmount"
+                @change="recalculateVat()"
+              />
+            </td>
+          </tr>
+          <tr>
+            <td class="p-2 border text-center">{{ carryRowOffset + 1 }}</td>
             <td class="p-2 border">ค่าห้อง</td>
             <!-- <td class="p-2 border text-center">1.00</td> -->
             <!-- <td class="p-2 border text-right">0.00</td> -->
@@ -1337,7 +1361,7 @@
           </tr>
           
           <tr>
-            <td class="p-2 border text-center">2</td>
+            <td class="p-2 border text-center">{{ carryRowOffset + 2 }}</td>
             <td class="p-2 border">ค่าน้ำ</td>
             <!-- <td class="p-2 border text-center">-</td> -->
             <!-- <td class="p-2 border text-right">-</td> -->
@@ -1353,7 +1377,7 @@
           </tr>
           
           <tr>
-            <td class="p-2 border text-center">3</td>
+            <td class="p-2 border text-center">{{ carryRowOffset + 3 }}</td>
             <td class="p-2 border">ค่าไฟ</td>
             <!-- <td class="p-2 border text-center">-</td> -->
             <!-- <td class="p-2 border text-right">-</td> -->
@@ -1369,7 +1393,7 @@
           </tr>
           
           <tr>
-            <td class="p-2 border text-center">4</td>
+            <td class="p-2 border text-center">{{ carryRowOffset + 4 }}</td>
             <td class="p-2 border">ค่าบริการ</td>
             <!-- <td class="p-2 border text-center">1.00</td> -->
             <!-- <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.communalPrice) }}</td> -->
@@ -1385,7 +1409,7 @@
           </tr>
 
           <tr>
-            <td class="p-2 border text-center">5</td>
+            <td class="p-2 border text-center">{{ carryRowOffset + 5 }}</td>
             <td class="p-2 border">ค่าอื่นๆ</td>
             <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.otherPrice) }}</td>
             <td class="p-2 border text-right">-</td>
@@ -1398,19 +1422,6 @@
             </td>
           </tr>
 
-          <tr v-if="Number(approvePaymentForm.carryOverAmount) > 0">
-            <td class="p-2 border text-center">6</td>
-            <td class="p-2 border">{{ approvePaymentForm.carryOverLabel }}</td>
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.carryOverAmount) }}</td>
-            <td class="p-2 border text-right">-</td>
-            <td class="p-2 border text-right">
-              <input
-                class="w-full h-[36px] rounded-[8px] pl-[8px] pr-[8px] text-custom text-right bg-white"
-                v-model="approvePaymentForm.carryOverAmount"
-                @change="recalculateVat()"
-              />
-            </td>
-          </tr>
           
           <tr class="bg-[#F3F7FA]">
             <td colspan="2" class="p-2 border text-right font-bold">รวม</td>
@@ -1668,6 +1679,12 @@ export default {
     this.getInvoice();
     this.getReceipt();
     this.getEvidence();
+  },
+  computed: {
+    // The approve popup lists the old-debt row first; the other rows shift down by one.
+    carryRowOffset() {
+      return Number(this.approvePaymentForm.carryOverAmount) > 0 ? 1 : 0;
+    },
   },
   methods: {
     routeTo(path) {
@@ -2162,8 +2179,11 @@ export default {
           data: {
             tenant_bill: this.fullPaymentForm.invoiceID,
             user_sign_contract: this.fullPaymentForm.userID,
-            bankName: this.fullPaymentForm.accountBankName,
-            accountBankName: this.fullPaymentForm.bankName,
+            // bankName = the bank picked in the dialog; payerName = who transferred.
+            // (They were swapped, and accountBankName is not in the schema so the
+            // bank was dropped by the API.)
+            bankName: this.fullPaymentForm.bankName,
+            payerName: this.fullPaymentForm.accountBankName,
             amount: this.fullPaymentForm.amount,
             paymentDate:
               this.fullPaymentForm.paymentDate != ""
@@ -2291,8 +2311,11 @@ export default {
           data: {
             tenant_bill: this.partialPaymentForm.invoiceID,
             user_sign_contract: this.partialPaymentForm.userID,
-            bankName: this.partialPaymentForm.accountBankName,
-            accountBankName: this.partialPaymentForm.bankName,
+            // bankName = the bank picked in the dialog; payerName = who transferred.
+            // (They were swapped, and accountBankName is not in the schema so the
+            // bank was dropped by the API.)
+            bankName: this.partialPaymentForm.bankName,
+            payerName: this.partialPaymentForm.accountBankName,
             amount: this.partialPaymentForm.amount,
             paymentDate: this.partialPaymentForm.paymentDate,
             paymentTime: paymentTime,
