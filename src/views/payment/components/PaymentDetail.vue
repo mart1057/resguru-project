@@ -1584,6 +1584,11 @@ export default {
       userReceipt: [],
       contractProfile: null,
       roomDetail: null,
+      // The room's CURRENT contract. Bills, receipts and slips are listed for this
+      // contract only, so a previous tenant's old bills never show up under (or get
+      // paid by) the new tenant. Null for a room with no contract: falls back to
+      // the whole room.
+      currentContractId: null,
       expandedInvoiceRows: [],
       expandedReceiptRows: [],
       userProfileImage: "",
@@ -1675,10 +1680,11 @@ export default {
     }, 1000);
   },
   mounted() {
-    this.getUserProfile();
-    this.getInvoice();
-    this.getReceipt();
-    this.getEvidence();
+    this.getUserProfile().finally(() => {
+      this.getInvoice();
+      this.getReceipt();
+      this.getEvidence();
+    });
   },
   computed: {
     // The approve popup lists the old-debt row first; the other rows shift down by one.
@@ -1992,12 +1998,13 @@ export default {
     },
     getUserProfile() {
       const loading = this.$vs.loading();
-      fetch(
+      return fetch(
         `https://api.resguru.app/api/rooms/${this.$route.query.roomID}?populate=*`
       )
         .then((response) => response.json())
         .then((resp) => {
           this.roomDetail = resp;
+          this.currentContractId = resp?.data?.attributes?.user_sign_contract?.data?.id || null;
           if (resp?.data?.attributes?.user_sign_contract?.data) {
             fetch(
               `https://api.resguru.app/api/user-sign-contracts/${resp.data.attributes.user_sign_contract.data.id}?populate=*`
@@ -2382,11 +2389,18 @@ export default {
       this.createPartialPayment = false;
       // alert("Partial payment is created")
     },
+    // Query filter that limits a list to the room's current contract (or to the room
+    // when it has none).
+    roomScopeFilter() {
+      return this.currentContractId
+        ? `filters[user_sign_contract][id][$eq]=${this.currentContractId}`
+        : `filters[room][id][$eq]=${this.$route.query.roomID}`;
+    },
     getInvoice() {
       //rewrite to get room id and return all of invoice of that room
       const loading = this.$vs.loading();
       fetch(
-        `https://api.resguru.app/api/tenant-bills?filters[room][id][$eq]=${this.$route.query.roomID}&populate=*&sort[0]=id:desc&publicationState=preview`
+        `https://api.resguru.app/api/tenant-bills?${this.roomScopeFilter()}&populate=*&sort[0]=id:desc&publicationState=preview`
       )
         .then((response) => response.json())
         .then(async (resp) => {
@@ -2406,7 +2420,7 @@ export default {
     getReceipt() {
       const loading = this.$vs.loading();
       fetch(
-        `https://api.resguru.app/api/tenant-receipts?filters[room][id][$eq]=${this.$route.query.roomID}&populate=deep,3&sort[0]=id:desc`
+        `https://api.resguru.app/api/tenant-receipts?${this.roomScopeFilter()}&populate=deep,3&sort[0]=id:desc`
       )
         .then((response) => response.json())
         .then((resp) => {
@@ -2423,7 +2437,7 @@ export default {
     getEvidence() {
       const loading = this.$vs.loading();
       fetch(
-        `https://api.resguru.app/api/tenant-evidence-payments?filters[room][id][$eq]=${this.$route.query.roomID}&populate=*&sort[0]=id:desc`
+        `https://api.resguru.app/api/tenant-evidence-payments?${this.roomScopeFilter()}&populate=*&sort[0]=id:desc`
       )
         // fetch(`https://api.resguru.app/api/tenant-evidence-payments`)
         .then((response) => response.json())
@@ -2553,6 +2567,7 @@ createReceipt() {
       data: {
         buildingid: this.approvePaymentForm.building,
         roomid: parseInt(this.$route.query.roomID),
+        contractid: this.currentContractId || undefined,
         month: today.getMonth() + 1,
         year: today.getFullYear(),
         evidenceid: this.approvePaymentForm.tenant_evidence_payment,
@@ -2607,6 +2622,7 @@ createReceipt() {
             paidAmount: this.approvePaymentForm.amount,
             buildingid: this.approvePaymentForm.building,
             roomid: parseInt(this.$route.query.roomID),
+            contractid: this.currentContractId || undefined,
             paidDate: today,
             fine: this.approvePaymentForm.fineamount,
             // approveBy: data.attributes.toUser.data?.attributes.firstName

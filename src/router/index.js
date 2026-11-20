@@ -16,6 +16,7 @@ import PaymentDetail from '@/views/payment/components/PaymentDetail'
 import  Setting from '@/views/setting/Setting'
 import Plan from '@/views/plans/Plan'
 import Support from '@/views/support/Support.vue'
+import FormerTenants from '@/views/payment/FormerTenants.vue'
 import RoomLayout from '@/views/login-register/RoomLayout.vue'
 import GeneralDormInfo from '@/views/login-register/GeneralDormInfo.vue'
 import CreateDormSteps from '@/views/login-register/CreateDormSteps.vue'
@@ -163,6 +164,15 @@ const routes = [
     path: '/plan',
     name: 'plan',
     component:Plan
+  },
+  {
+    path: '/former-tenants',
+    name: 'former-tenants',
+    component: FormerTenants,
+    meta: {
+      title:'ลูกหนี้ผู้เช่าเก่า',
+      desc:'ลูกหนี้ผู้เช่าเก่า'
+    }
   },
   {
     path: '/support',

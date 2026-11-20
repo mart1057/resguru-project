@@ -39,6 +39,12 @@
               การจ่ายเงิน
             </div>
           </div>
+          <div
+            class="h-[36px] pl-[12px] pr-[12px] border border-[#003765] text-[#003765] flex justify-center items-center rounded-[12px] text-[13px] cursor-pointer"
+            @click="$router.push('/former-tenants')"
+          >
+            ลูกหนี้ผู้เช่าเก่า
+          </div>
         </div>
         <div class="flex justify-between">
           <div class="flex">
