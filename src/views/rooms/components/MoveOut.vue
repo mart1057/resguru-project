@@ -591,10 +591,26 @@
               />
             </div>
             <div
+              v-if="moveOutConfirmed"
+              class="rounded-[12px] bg-[#D6F5E3] text-[#0B9A3C] p-[12px] mt-[14px]"
+            >
+              ย้ายออกเรียบร้อยแล้ว ห้องเปลี่ยนเป็น "รอดำเนินการ" พิมพ์เอกสารได้ที่ปุ่มด้านล่าง
+              <span class="underline cursor-pointer ml-[8px]" @click="$router.push('/rooms')">กลับไปผังห้องพัก</span>
+            </div>
+            <div
+              v-else-if="isPendingRequest"
+              class="rounded-[12px] bg-[#FFF2BC] text-[#D48C00] p-[12px] mt-[14px]"
+            >
+              {{ isBuildingOwner ? 'มีคำขอย้ายออกรอคุณยืนยัน ตรวจสอบข้อมูลแล้วกดยืนยันการย้ายออก' : 'ส่งให้เจ้าของแล้ว รอเจ้าของยืนยันการย้ายออก' }}
+            </div>
+            <div
               class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 mt-[14px]"
             >
               <button
-                @click="PDFPrint()"
+                @click="moveOutConfirmed && PDFPrint()"
+                :disabled="!moveOutConfirmed"
+                :title="moveOutConfirmed ? '' : 'พิมพ์ได้หลังเจ้าของยืนยันการย้ายออก'"
+                :class="moveOutConfirmed ? '' : 'opacity-50 cursor-not-allowed'"
                 class="bg-[#165D98] mb-[36px] rounded-[12px] flex justify-center items-center mt-[8px] pl-[14px] pr-[14px] pt-[4px] pb-[4px]"
               >
                 <div class="flex">
@@ -630,8 +646,8 @@
               </button>
               <button
                 @click="move_confirm = true"
-                :disabled="hasMeterError()"
-                :class="hasMeterError() ? 'opacity-50 cursor-not-allowed' : ''"
+                :disabled="moveOutActionDisabled"
+                :class="moveOutActionDisabled ? 'opacity-50 cursor-not-allowed' : ''"
                 class="bg-[#D44769] ml-[8px] mb-[36px] rounded-[12px] flex justify-center items-center mt-[8px] pl-[14px] pr-[14px] pt-[4px] pb-[4px]"
               >
                 <div class="flex">
@@ -662,7 +678,7 @@
                       </g>
                     </svg>
                   </div>
-                  <div class="text-[white] ml-[4px]">เคลียร์บิลและย้ายออก</div>
+                  <div class="text-[white] ml-[4px]">{{ moveOutButtonLabel }}</div>
                 </div>
               </button>
               <button
@@ -684,7 +700,7 @@
     <vs-dialog width="550px" not-center v-model="move_confirm" not-close>
       <template #header>
         <div class="pl-[16px] pr-[16px] pt-[16px]">
-          <div class="font-bold">ยืนยันการย้ายออก</div>
+          <div class="font-bold">{{ isBuildingOwner ? 'ยืนยันการย้ายออก' : 'ส่งให้เจ้าของยืนยัน' }}</div>
         </div>
       </template>
       <div class="con-content pl-[16px] pr-[16px]">
@@ -708,7 +724,7 @@
             color="#003765"
             :disabled="check_final == false || hasMeterError()"
           >
-            <div class="text-[white] text-[14px]">ยืนยันการย้ายออก</div>
+            <div class="text-[white] text-[14px]">{{ isBuildingOwner ? 'ยืนยันการย้ายออก' : 'ส่งให้เจ้าของ' }}</div>
           </vs-button>
         </div>
       </template>
@@ -823,6 +839,10 @@ export default {
       move_confirm: false,
       payment: false,
       move_done: false,
+      // Pending move-out request / saved draft of this contract, and whether the
+      // owner has confirmed it in this session (printing unlocks then).
+      moveOutRequest: null,
+      moveOutConfirmed: false,
       date_moveout: null,
       list_debt: {
         total: 0,
@@ -913,6 +933,35 @@ export default {
         other: 0,
       },
     };
+  },
+  computed: {
+    // Only the building's owner confirms a move-out; the server enforces it too.
+    // When the building info does not say who the owner is, show the owner
+    // actions (the server answers 403 for anyone else).
+    isBuildingOwner() {
+      const buildings = this.$store.state.buildingInfo || [];
+      const building = buildings.find((b) => String(b.id) === String(this.$store.state.building));
+      const ownerId = building?.attributes?.user_owner?.data?.id;
+      if (ownerId === undefined || ownerId === null) return true;
+      return String(ownerId) === String(this.$store.state.userInfo?.id);
+    },
+    isPendingRequest() {
+      return this.moveOutRequest?.confirmStatus === "Pending";
+    },
+    moveOutButtonLabel() {
+      if (this.isBuildingOwner) {
+        return this.isPendingRequest ? "ยืนยันการย้ายออก" : "เคลียร์บิลและย้ายออก";
+      }
+      return "ส่งให้เจ้าของยืนยัน";
+    },
+    // An admin cannot act again while the owner's confirmation is pending.
+    moveOutActionDisabled() {
+      return (
+        this.moveOutConfirmed ||
+        this.hasMeterError() ||
+        (!this.isBuildingOwner && this.isPendingRequest)
+      );
+    },
   },
   created() {
     const loading = this.$vs.loading({});
@@ -1151,17 +1200,8 @@ export default {
               this.$showNotification("danger", errorMessage);
             })
             .finally(() => {
-              fetch(
-                "https://api.resguru.app/api" +
-                  "/room-histories?populate=*&filters[building][id][$eq]=" +
-                  this.$store.state.building +
-                  "&filters[room][id][$eq]=" +
-                  this.$route.query.id_room +
-                  "&filters[publishedAt][$null]=true&publicationState=preview"
-              )
-                .then((response) => response.json())
+              this.findMoveOutHistory()
                 .then((resp) => {
-                  console.log(resp?.data.length == 0);
                   this.resetInspectionState();
 
                   if (resp?.data.length == 0) {
@@ -1196,6 +1236,15 @@ export default {
                     this.restoreDraftOptions(
                       resp.data[0]?.attributes.room_detect_histories.data || []
                     );
+                    // A request already sent to the owner (or a saved draft).
+                    this.moveOutRequest = {
+                      id: resp.data[0].id,
+                      confirmStatus: resp.data[0].attributes.confirmStatus || null,
+                    };
+                    const draft = resp.data[0].attributes.moveOutDraft;
+                    if (draft && draft.insuranceRefund !== undefined && draft.insuranceRefund !== null) {
+                      this.insurance_refund = this.toNumber(draft.insuranceRefund);
+                    }
                   }
                 })
                 .catch((error) => {
@@ -1399,83 +1448,86 @@ export default {
         }
       );
     },
-    darftBill() {
-      fetch(
-        "https://api.resguru.app/api" +
-          "/room-histories?populate=*&filters[building][id][$eq]=" +
-          this.$store.state.building +
-          "&filters[room][id][$eq]=" +
-          this.$route.query.id_room +
-          "&filters[publishedAt][$null]=true&publicationState=preview"
-      )
-        .then((response) => response.json())
+    // Latest move-out record of this contract that is not confirmed yet (a draft
+    // or a pending request). Falls back to the old "unpublished draft of the room"
+    // lookup for drafts saved before the contract was stored on them.
+    async findMoveOutHistory() {
+      const base =
+        "https://api.resguru.app/api/room-histories?populate=*&filters[building][id][$eq]=" +
+        this.$store.state.building +
+        "&filters[room][id][$eq]=" +
+        this.$route.query.id_room;
+      const byContract = await fetch(
+        base +
+          "&filters[user_sign_contract][id][$eq]=" +
+          this.$route.query.id_contract +
+          "&sort[0]=id:desc&pagination[pageSize]=1&publicationState=preview"
+      ).then((response) => response.json());
+      const row = byContract?.data?.[0];
+      if (row && row.attributes.confirmStatus !== "Confirmed") return byContract;
+      return fetch(
+        base + "&filters[publishedAt][$null]=true&publicationState=preview"
+      ).then((response) => response.json());
+    },
+    // What the owner needs to see/confirm later, stored on the move-out record.
+    getMoveOutDraft() {
+      return {
+        insuranceRefund: this.getInsuranceRefund(),
+        endWater: this.getEndMeterValue("water"),
+        endElectric: this.getEndMeterValue("electric"),
+        savedByUserId: this.$store.state.userInfo?.id || null,
+      };
+    },
+    // Saves the move-out record (inspection rows, date, type), the edited bill
+    // prices and the end meters. `extra` is merged into the record: a request to
+    // the owner adds { publishedAt, confirmStatus: "Pending" }. Resolves to the
+    // record's id. Does NOT touch the contract, the room or the settlement.
+    saveMoveOutDraft(extra = {}) {
+      return this.findMoveOutHistory()
         .then((resp) => {
-          console.log(resp?.data.length == 0);
           const existingRoomHistory = resp?.data[0];
           const existingDetectHistories =
             existingRoomHistory?.attributes.room_detect_histories.data || [];
+          const common = {
+            date_moveout: this.date_moveout,
+            ExitType: this.tab ? "Missing" : "Move",
+            ...extra,
+          };
 
-          if (!existingRoomHistory) {
-            return axios
-              .post("https://api.resguru.app/api" + "/room-histories", {
+          const saveRecord = existingRoomHistory
+            ? axios.put(
+                "https://api.resguru.app/api/room-histories/" + existingRoomHistory.id,
+                { data: common }
+              )
+            : axios.post("https://api.resguru.app/api/room-histories", {
                 data: {
                   building: this.$store.state.building,
                   room: this.$route.query.id_room,
                   users_permissions_user: this.$route.query.id_user,
-                  date_moveout: this.date_moveout,
                   user_sign_contract: this.$route.query.id_contract,
-                  ExitType: this.tab ? "Missing" : "Move",
-                  // Strapi 4 auto-publishes a draftAndPublish create unless
-                  // the request explicitly nulls this - omitting it here
-                  // silently made every draft save a real, notified move-out.
+                  // Strapi 4 auto-publishes a draftAndPublish create unless the
+                  // request explicitly nulls this - a plain draft must stay one.
                   publishedAt: null,
+                  ...common,
                 },
-              })
-              .then((response) => {
-                return this.syncRoomDetectHistories(response.data.data.id, []);
-              })
-              .then(() => {
-                return axios.put(
-                  "https://api.resguru.app/api" +
-                    "/tenant-bills/" +
-                    this.bill_detail.id,
-                  {
-                    data: this.getBillPayload(),
-                  }
-                );
               });
-          }
 
-          return axios
-            .put(
-              "https://api.resguru.app/api" +
-                "/room-histories/" +
-                existingRoomHistory.id,
-              {
-                data: {
-                  date_moveout: this.date_moveout,
-                  ExitType: this.tab ? "Missing" : "Move",
-                },
-              }
-            )
-            .then((response) => {
-              return this.syncRoomDetectHistories(
-                response.data.data.id,
-                existingDetectHistories
-              );
-            })
-            .then(() => {
-              return axios.put(
-                "https://api.resguru.app/api" +
-                  "/tenant-bills/" +
-                  this.bill_detail.id,
-                {
-                  data: this.getBillPayload(),
-                }
-              );
-            });
-        })
-        .then(() => this.saveEndMeters())
+          return saveRecord.then((response) => {
+            const historyId = response.data.data.id;
+            return this.syncRoomDetectHistories(historyId, existingDetectHistories)
+              .then(() =>
+                axios.put(
+                  "https://api.resguru.app/api/tenant-bills/" + this.bill_detail.id,
+                  { data: this.getBillPayload() }
+                )
+              )
+              .then(() => this.saveEndMeters())
+              .then(() => historyId);
+          });
+        });
+    },
+    darftBill() {
+      this.saveMoveOutDraft({ moveOutDraft: this.getMoveOutDraft() })
         .then(() => {
           this.$showNotification("#3A89CB", "บันทึกแบบร่างสำเร็จ");
         })
@@ -1484,124 +1536,57 @@ export default {
           this.$showNotification("danger", "บันทึกแบบร่างไม่สำเร็จ");
         });
     },
+    // The dialog's confirm button: the owner finishes the move-out, an admin
+    // sends it to the owner to confirm.
     submitBill() {
-      fetch(
-        "https://api.resguru.app/api" +
-          "/room-histories?populate=*&filters[building][id][$eq]=" +
-          this.$store.state.building +
-          "&filters[room][id][$eq]=" +
-          this.$route.query.id_room +
-          "&filters[publishedAt][$null]=true&publicationState=preview"
-      )
-        .then((response) => response.json())
-        .then((resp) => {
-          console.log(resp?.data.length == 0);
-          const existingRoomHistory = resp?.data[0];
-          const existingDetectHistories =
-            existingRoomHistory?.attributes.room_detect_histories.data || [];
-          const roomHistoryRequest = existingRoomHistory
-            ? axios.put(
-                "https://api.resguru.app/api" +
-                  "/room-histories/" +
-                  existingRoomHistory.id,
-                {
-                  data: {
-                    date_moveout: this.date_moveout,
-                    ExitType: this.tab ? "Missing" : "Move",
-                    publishedAt: Date.now(),
-                  },
-                }
-              )
-            : axios.post("https://api.resguru.app/api" + "/room-histories", {
-                data: {
-                  building: this.$store.state.building,
-                  room: this.$route.query.id_room,
-                  users_permissions_user: this.$route.query.id_user,
-                  ExitType: this.tab ? "Missing" : "Move",
-                  date_moveout: this.date_moveout,
-                  user_sign_contract: this.$route.query.id_contract,
-                },
-              });
-
-          return roomHistoryRequest
-            .then((response) => {
-              return this.syncRoomDetectHistories(
-                response.data.data.id,
-                existingDetectHistories
-              );
-            })
-            .then(() => {
-              return Promise.all([
-                axios.put(
-                  "https://api.resguru.app/api" +
-                    "/user-sign-contracts/" +
-                    this.$route.query.id_contract,
-                  {
-                    data: {
-                      room: null,
-                      // Previously never set anywhere in the codebase -
-                      // contractStatus stayed "rent" forever after
-                      // move-out, with room:null as the only real signal
-                      // a tenant had left. Anything filtering by
-                      // contractStatus === 'rent' to mean "currently
-                      // renting" (e.g. billing eligibility) was wrong for
-                      // every past tenant.
-                      contractStatus: "move out",
-                      endWater: this.getEndMeterValue("water"),
-                      endElectric: this.getEndMeterValue("electric"),
-                    },
-                  }
-                ),
-                axios.put(
-                  "https://api.resguru.app/api" +
-                    "/tenant-bills/" +
-                    this.bill_detail.id,
-                  {
-                    data: this.getBillPayload(Date.now()),
-                  }
-                ),
-                axios.put(
-                  "https://api.resguru.app/api" +
-                    "/rooms/" +
-                    this.$route.query.id_room,
-                  {
-                    data: {
-                      roomStatus: "Maintenance",
-                    },
-                  }
-                ),
-              ]);
-            })
-            .then(() => {
-              // Adds the move-out meter usage and the damage checklist to the
-              // just-updated bill, then applies the deposit + insurance refund
-              // as a payment across it (and any older unpaid bills), creating
-              // a real receipt for whatever it covers. No receipt if the
-              // deposit only leaves a refund owed - that stays a manual step.
-              return axios.post(
-                "https://api.resguru.app/api" + "/finalize-move-out",
-                {
-                  data: {
-                    contractId: this.$route.query.id_contract,
-                    roomId: this.$route.query.id_room,
-                    buildingId: this.$store.state.building,
-                    billId: this.bill_detail.id,
-                    endWater: this.getEndMeterValue("water"),
-                    endElectric: this.getEndMeterValue("electric"),
-                    insuranceRefund: this.getInsuranceRefund(),
-                  },
-                },
-                authHeaders()
-              );
-            });
+      return this.isBuildingOwner ? this.confirmMoveOut() : this.requestMoveOut();
+    },
+    // Admin: publish the move-out as "Pending". Owner and admins are notified
+    // (room-history lifecycle). Nothing is closed yet.
+    requestMoveOut() {
+      return this.saveMoveOutDraft({
+        publishedAt: Date.now(),
+        confirmStatus: "Pending",
+        moveOutDraft: this.getMoveOutDraft(),
+      })
+        .then(() => {
+          this.move_confirm = false;
+          this.moveOutRequest = { confirmStatus: "Pending" };
+          this.$showNotification("#3A89CB", "ส่งให้เจ้าของยืนยันการย้ายออกแล้ว");
         })
+        .catch((error) => {
+          console.error(error);
+          this.$showNotification("danger", this.$errMsg(error, "ส่งคำขอย้ายออก"));
+        });
+    },
+    // Owner: save the latest values, then one backend call that settles the
+    // bills, ends the contract, frees the room and confirms the record together
+    // (all or nothing).
+    confirmMoveOut() {
+      return this.saveMoveOutDraft({ moveOutDraft: this.getMoveOutDraft() })
+        .then((historyId) =>
+          axios.post(
+            "https://api.resguru.app/api/confirm-move-out",
+            {
+              data: {
+                buildingId: this.$store.state.building,
+                contractId: this.$route.query.id_contract,
+                roomId: this.$route.query.id_room,
+                billId: this.bill_detail.id,
+                roomHistoryId: historyId,
+                endWater: this.getEndMeterValue("water"),
+                endElectric: this.getEndMeterValue("electric"),
+                insuranceRefund: this.getInsuranceRefund(),
+              },
+            },
+            authHeaders()
+          )
+        )
         .then((response) => {
           this.move_confirm = false;
-          this.move_done = true;
+          this.moveOutConfirmed = true;
+          this.moveOutRequest = { confirmStatus: "Confirmed" };
           const settlement = response?.data?.data;
-          this.$router.push({
-            path: "/rooms",
-          });
           if (settlement && settlement.direction) {
             const label =
               settlement.direction === "tenant_pays"
@@ -1611,17 +1596,15 @@ export default {
                 : "ยอดพอดี";
             this.$showNotification(
               "#3A89CB",
-              `สำเร็จ - ${label} ${this.formatMoney(
-                Math.abs(settlement.net)
-              )} บาท`
+              `ย้ายออกสำเร็จ - ${label} ${this.formatMoney(Math.abs(settlement.net))} บาท`
             );
           } else {
-            this.$showNotification("#3A89CB", "สำเร็จ");
+            this.$showNotification("#3A89CB", "ย้ายออกสำเร็จ");
           }
         })
         .catch((error) => {
           console.error(error);
-          this.$showNotification("danger", "บันทึกข้อมูลไม่สำเร็จ");
+          this.$showNotification("danger", this.$errMsg(error, "ยืนยันการย้ายออก"));
         });
     },
     PDFPrint() {
