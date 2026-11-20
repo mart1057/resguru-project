@@ -4,8 +4,8 @@
     <div class="flex mt-[14px]">
       <div
         class="w-[118px] h-[137px] rounded-[12px] flex items-center justify-center cursor-pointer"
-        @click="tab = false"
-        :class="tab == false ? 'bg-[#FFF2C0] text-[#D48C00] ' : 'bg-[#F3F7FA]'"
+        @click="tab = false; transferMode = false"
+        :class="tab == false && !transferMode ? 'bg-[#FFF2C0] text-[#D48C00] ' : 'bg-[#F3F7FA]'"
       >
         <div class="flex flex-col justify-between items-center">
           <div>ผู้เช่าย้ายออก</div>
@@ -40,8 +40,8 @@
       </div>
       <div
         class="w-[118px] h-[137px] rounded-[12px] flex items-center justify-center bg-[#F3F7FA] ml-[14px] cursor-pointer"
-        @click="tab = true"
-        :class="tab == true ? 'bg-[#FFE2E9] text-[#D44769]' : 'bg-[#F3F7FA]'"
+        @click="tab = true; transferMode = false"
+        :class="tab == true && !transferMode ? 'bg-[#FFE2E9] text-[#D44769]' : 'bg-[#F3F7FA]'"
       >
         <div class="flex flex-col justify-between items-center">
           <div>ติดต่อผู้เช่าไม่ได้</div>
@@ -74,7 +74,19 @@
           </div>
         </div>
       </div>
+      <div
+        class="w-[118px] h-[137px] rounded-[12px] flex items-center justify-center ml-[14px] cursor-pointer"
+        @click="transferMode = true"
+        :class="transferMode ? 'bg-[#D9ECFF] text-[#0B69C7]' : 'bg-[#F3F7FA]'"
+      >
+        <div class="flex flex-col justify-between items-center">
+          <div>ย้ายห้อง</div>
+          <div class="text-[56px] leading-[65px]">⇄</div>
+        </div>
+      </div>
     </div>
+    <TransferRoom v-if="transferMode" />
+    <template v-if="!transferMode">
     <div
       class="w-[100%] h-[1px] mt-[34px] mb-[34px] bg-gray-200 border-0 dark:bg-gray-700"
     ></div>
@@ -697,6 +709,7 @@
         </div>
       </div>
     </div>
+    </template>
     <vs-dialog width="550px" not-center v-model="move_confirm" not-close>
       <template #header>
         <div class="pl-[16px] pr-[16px] pt-[16px]">
@@ -825,9 +838,11 @@ import {
   billOwed,
 } from "@/utils/billMath";
 import PDFMoveOut from "./PDFMoveOut.vue";
+import TransferRoom from "./TransferRoom.vue";
 export default {
   components: {
     PDFMoveOut,
+    TransferRoom,
   },
   data() {
     return {
@@ -839,6 +854,8 @@ export default {
       move_confirm: false,
       payment: false,
       move_done: false,
+      // Third option of the tab: move the tenant to another room instead of out.
+      transferMode: false,
       // Pending move-out request / saved draft of this contract, and whether the
       // owner has confirmed it in this session (printing unlocks then).
       moveOutRequest: null,

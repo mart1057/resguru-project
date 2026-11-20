@@ -1039,9 +1039,29 @@
                 </vs-button>
               </div>
               <div>
+                <vs-button @click="toggleAudit()" flat>
+                  <div class="text-custom">ประวัติการแก้ไข</div>
+                </vs-button>
+              </div>
+              <div>
                 <vs-button @click="editContract()" color="#003765">
                   <div class="text-custom">แก้ไขสัญญาเช่า</div>
                 </vs-button>
+              </div>
+            </div>
+            <div v-if="showAudit" class="mt-[16px] rounded-[12px] bg-[#F3F7FA] p-[14px]">
+              <div class="font-bold text-[#003765]">ประวัติการแก้ไขสัญญา</div>
+              <div v-if="auditRows.length === 0" class="text-[#8396A6] mt-[8px]">ยังไม่มีประวัติการแก้ไข</div>
+              <div v-for="row in auditRows" :key="row.id" class="mt-[10px] text-[14px]">
+                <div>
+                  {{ row.summary }}
+                </div>
+                <div v-if="row.changes && row.action === 'contract_edit'" class="text-[12px] text-[#5C6B79]">
+                  <div v-for="(c, key) in row.changes" :key="key">{{ c.label }}: {{ c.from === null || c.from === '' ? '-' : c.from }} → {{ c.to === null || c.to === '' ? '-' : c.to }}</div>
+                </div>
+                <div class="text-[12px] text-[#8396A6]">
+                  โดย {{ row.userName || 'ระบบ' }} · {{ formatAuditDate(row.createdAt) }}
+                </div>
               </div>
             </div>
             <!-- <div class="w-[100%] flex mt-[14px]">
@@ -1079,6 +1099,9 @@ export default {
       check_rent: "",
       create_room_number: "",
       detail: false,
+      // Edit history of the contract shown in the detail modal.
+      showAudit: false,
+      auditRows: [],
       create: false,
       popup_filter: false,
       contract: [],
@@ -1154,6 +1177,13 @@ export default {
     };
   },
   watch: {
+    // A freshly opened detail modal starts with the history closed.
+    detail(open) {
+      if (open) {
+        this.showAudit = false;
+        this.auditRows = [];
+      }
+    },
     "room_detail_create.date_sign"() {
       this.recomputeExpDate();
     },
@@ -1780,6 +1810,27 @@ export default {
     // already PUTs in place when existing_contract_id is set; isEditContract
     // suppresses the meter-baseline write, the deposit-income posting and the
     // "new tenant" path.
+    toggleAudit() {
+      this.showAudit = !this.showAudit;
+      if (!this.showAudit) return;
+      const contractId = this.data_mock?.user_sign_contract?.id;
+      if (!contractId) return;
+      axios
+        .get(
+          `https://api.resguru.app/api/audit-log-list?buildingid=${this.$store.state.building}&contractId=${contractId}`,
+          authHeaders()
+        )
+        .then((res) => {
+          this.auditRows = res.data?.data || [];
+        })
+        .catch((error) => {
+          this.$showNotification("danger", this.$errMsg(error, "โหลดประวัติการแก้ไข"));
+        });
+    },
+    formatAuditDate(value) {
+      const d = new Date(value);
+      return isNaN(d.getTime()) ? "" : d.toLocaleString("th-TH");
+    },
     editContract() {
       const row = this.data_mock;
       const contractId = row && row.user_sign_contract && row.user_sign_contract.id;
