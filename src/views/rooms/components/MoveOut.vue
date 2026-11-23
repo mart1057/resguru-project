@@ -993,13 +993,19 @@ export default {
         if (!isOk) this.addOptions(restoredItem);
       });
     },
-    syncRoomDetectHistories(roomHistoryId, existingItems = []) {
+    // Saves the checklist ONE REQUEST AT A TIME. The list is ~35 rows and used to be
+    // sent all at once; every row re-orders the same room-history link table in
+    // the database, and the parallel requests deadlocked each other
+    // (ER_LOCK_DEADLOCK in the server log), which could drop or mis-order rows.
+    async syncRoomDetectHistories(roomHistoryId, existingItems = []) {
       // Persist the FULL checklist (every fixed item + any custom ones), each
       // tagged เสียหาย / ไม่เสียหาย, so the record matches what the owner app
       // writes and a web draft-save never drops the "OK" rows.
       const allItems = [...this.list_items, ...this.items_other];
       const currentNames = new Set(allItems.map((item) => item.name));
-      const requests = allItems.map((element) => {
+      const results = [];
+
+      for (const element of allItems) {
         const damaged = element.check === true && element.checked !== true;
         const payload = {
           data: {
@@ -1010,44 +1016,33 @@ export default {
           },
         };
 
+        let response;
         if (element.id) {
-          return axios
-            .put(
-              "https://api.resguru.app/api" +
-                "/room-detect-histories/" +
-                element.id,
-              payload
-            )
-            .then((response) => {
-              element.id = response.data?.data?.id || element.id;
-              return response;
-            });
-        }
-
-        return axios
-          .post(
-            "https://api.resguru.app/api" + "/room-detect-histories",
+          response = await axios.put(
+            "https://api.resguru.app/api/room-detect-histories/" + element.id,
             payload
-          )
-          .then((response) => {
-            element.id = response.data?.data?.id;
-            return response;
-          });
-      });
+          );
+          element.id = response.data?.data?.id || element.id;
+        } else {
+          response = await axios.post(
+            "https://api.resguru.app/api/room-detect-histories",
+            payload
+          );
+          element.id = response.data?.data?.id;
+        }
+        results.push(response);
+      }
 
-      existingItems.forEach((item) => {
+      for (const item of existingItems) {
         if (!currentNames.has(item.attributes?.name)) {
-          requests.push(
-            axios.delete(
-              "https://api.resguru.app/api" +
-                "/room-detect-histories/" +
-                item.id
+          results.push(
+            await axios.delete(
+              "https://api.resguru.app/api/room-detect-histories/" + item.id
             )
           );
         }
-      });
-
-      return Promise.all(requests);
+      }
+      return results;
     },
     getBuildingAttributes() {
       const buildingInfo = this.$store.state.buildingInfo;
