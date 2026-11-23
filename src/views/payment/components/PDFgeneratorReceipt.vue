@@ -60,6 +60,12 @@
                         <td class="w-[150px] flex justify-end">ราคา</td>
                         <td class="w-[150px] flex justify-end">จำนวนเงิน</td>
                     </tr>
+                    <tr v-if="Number(data_bill.attributes.carriedDebt) > 0" class="border-b-[1px] flex justify-between">
+                        <td class="w-[150px]">ยอดค้างยกมา (หนี้เดือนก่อน)</td>
+                        <td class="w-[150px] flex justify-end">1</td>
+                        <td class="w-[150px] flex justify-end">{{ formatNumber(data_bill.attributes.carriedDebt) }}</td>
+                        <td class="w-[150px] flex justify-end">{{ formatNumber(data_bill.attributes.carriedDebt) }}</td>
+                    </tr>
                     <tr class="border-b-[1px] flex justify-between">
                         <td class="w-[150px]">ค่าห้อง</td>
                         <td class="w-[150px] flex justify-end">1</td>
@@ -90,20 +96,16 @@
                         <td class="w-[150px] flex justify-end">{{ formatNumber(data_bill.attributes.otherPrice) }}</td>
                         <td class="w-[150px] flex justify-end">{{ formatNumber(data_bill.attributes.otherPrice) }}</td>
                     </tr>
-                    <tr class="border-b-[1px] flex justify-between">
-                        <td colspan="8">ยอดก่อนภาษี</td>
-                        <td>{{ formatNumber(data_bill.attributes.subTotal) }}</td>
+                    <tr v-if="Number(data_bill.attributes.vatPaid) > 0" class="border-b-[1px] flex justify-between">
+                        <td colspan="8">ภาษีมูลค่าเพิ่ม (VAT)</td>
+                        <td>{{ formatNumber(data_bill.attributes.vatPaid) }}</td>
                     </tr>
                     <tr class="border-b-[1px] flex justify-between">
-                        <td colspan="8">ภาษีมูลค่าเพิ่ม ({{ vatRatePercent }}%)</td>
-                        <td>{{ formatNumber(data_bill.attributes.vat) }}</td>
+                        <td colspan="8">ยอดรวมใบแจ้งหนี้</td>
+                        <td>{{ formatNumber(data_bill.attributes.total) }}</td>
                     </tr>
                     <tr class="border-b-[1px] flex justify-between">
-                        <td colspan="8" class="font-bold">ยอดรวม</td>
-                        <td class="font-bold">{{ formatNumber(data_bill.attributes.total) }}</td>
-                    </tr>
-                    <tr class="border-b-[1px] flex justify-between">
-                        <td colspan="8" class="font-bold">ชำระแล้ว</td>
+                        <td colspan="8" class="font-bold">ชำระครั้งนี้</td>
                         <td class="font-bold">{{ formatNumber(data_bill.attributes.paidAmount) }}</td>
                     </tr>
                 </table>

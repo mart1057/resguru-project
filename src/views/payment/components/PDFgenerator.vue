@@ -103,7 +103,7 @@
                         </tr>
                         
                         <tr class="row-odd" v-if="getPastUnpaidTotal(data_bill.tenant_bills[0]) > 0">
-                            <td class="py-1 px-2 border">ยอดค้างจากเดือน{{ getPreviousMonthThai(data_bill.tenant_bills[0]?.createdAt) }}</td>
+                            <td class="py-1 px-2 border">ยอดค้างยกมา (เดือนก่อนหน้า)</td>
                             <td class="py-1 px-2 text-right border">1</td>
                             <td class="py-1 px-2 text-right border">{{ formatNumber(getPastUnpaidTotal(data_bill.tenant_bills[0])) }}</td>
                             <td class="py-1 px-2 text-right border">{{ formatNumber(getPastUnpaidTotal(data_bill.tenant_bills[0])) }}</td>

@@ -873,12 +873,19 @@
             </div>
           </div>
           <div class="mt-[14px]">
-            <div class="text-custom">ยอดชำระ</div>
+            <div class="text-custom">ยอดชำระ (บางส่วน)</div>
             <div>
               <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                :max="partialMaxAmount"
                 class="w-[100%] h-[36px] rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
                 v-model="partialPaymentForm.amount"
               />
+              <div class="text-[12px] text-[#8396A6] mt-[4px]">
+                ยอดคงเหลือ {{ partialMaxAmount }} บาท · ชำระบางส่วนต้องน้อยกว่ายอดคงเหลือ
+              </div>
             </div>
           </div>
           <div class="mt-[14px]">
@@ -970,6 +977,7 @@ export default {
       createPartialPayment: false,
       allCheck: false,
       file: [],
+      partialMaxAmount: 0,
       partialPaymentForm: {
         invoiceID: "",
         invoiceName: "",
@@ -1135,7 +1143,9 @@ export default {
         this.partialPaymentForm.invoiceID = bill.id;
         this.partialPaymentForm.roomName = roomdata.RoomNumber;
         this.partialPaymentForm.roomID = roomdata.id;
-        this.partialPaymentForm.amount = this.getExpectedRemain(bill);
+        // What is left on the bill; a partial payment must be less than this.
+        this.partialMaxAmount = this.getExpectedRemain(bill);
+        this.partialPaymentForm.amount = "";
         this.partialPaymentForm.userID = roomdata.user_sign_contract.id;
         this.partialPaymentForm.building = roomdata.room_building.id;
         this.partialPaymentForm.paymentType = "Bank";
@@ -1200,6 +1210,15 @@ export default {
       }
       if (!this.partialPaymentForm.paymentDate || !this.partialPaymentForm.paymentTime) {
         this.$showNotification("danger", "กรุณาระบุ วันที่ชำระ และ เวลา");
+        return false;
+      }
+      const partialAmount = Number(this.partialPaymentForm.amount);
+      if (!(partialAmount > 0)) {
+        this.$showNotification("danger", "กรุณาระบุยอดชำระ");
+        return false;
+      }
+      if (partialAmount >= this.partialMaxAmount) {
+        this.$showNotification("danger", `ชำระบางส่วนต้องน้อยกว่ายอดคงเหลือ (${this.partialMaxAmount} บาท)`);
         return false;
       }
       axios

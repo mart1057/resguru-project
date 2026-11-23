@@ -347,6 +347,12 @@
                                 อื่นๆ
                             </vs-th>
                             <vs-th>
+                                ค้างยกมา
+                            </vs-th>
+                            <vs-th>
+                                ภาษี
+                            </vs-th>
+                            <vs-th>
                                 ยอดรวมรายรับ
                             </vs-th>
                         </vs-tr>
@@ -376,6 +382,12 @@
                             </vs-td>
                             <vs-td>
                                 {{ $formatNumber(tr.attributes.otherPrice) }}
+                            </vs-td>
+                            <vs-td>
+                                {{ $formatNumber(tr.attributes.carriedDebt || 0) }}
+                            </vs-td>
+                            <vs-td>
+                                {{ $formatNumber(tr.attributes.vatPaid || 0) }}
                             </vs-td>
                             <vs-td>
                                 <!-- Actual amount received on this receipt. `total` is the bill total
@@ -1117,7 +1129,11 @@ export default {
                 waterTotal += parseFloat(item.attributes.waterPrice || 0);
                 electricTotal += parseFloat(item.attributes.electricPrice || 0);
                 commonTotal += parseFloat(item.attributes.communalPrice || 0);
-                othersTotal += parseFloat(item.attributes.otherPrice || 0);
+                // Old debt and VAT paid are their own receipt lines; the donut keeps five
+                // buckets, so they are grouped with "other" here.
+                othersTotal += parseFloat(item.attributes.otherPrice || 0)
+                    + parseFloat(item.attributes.carriedDebt || 0)
+                    + parseFloat(item.attributes.vatPaid || 0);
             });
 
             // Fold in manually-entered income (categories share the same
