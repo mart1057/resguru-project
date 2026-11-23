@@ -28,6 +28,60 @@ import Avatar from '@/components/Avatar.vue';
 
 
 
+// Loading overlay for anything that saves or is slow. It blocks the whole page, so a
+// button cannot be clicked twice while a save runs, and it stays open across a series
+// of requests (a save made of several calls shows one overlay). POSTs and the heavy
+// actions (HEAVY below) open it IMMEDIATELY: a double click arrives within ~150 ms,
+// so any delay lets the second click through. Other writes and slow reads open it
+// after 300 ms so quick edits do not flash. A safety timer closes it after 60 s.
+const HEAVY = /\/api\/(approvePayment|generateInvoice|regenerateinvoice|finalize-move-out|confirm-move-out|transfer-room|importWater|importElectric|importCombinedMeter|create-checkout-session|support-request)(\?|$)/i
+const SLOW_GET = /\/api\/(generateInvoice|regenerateinvoice|former-tenant-debts)(\?|$)/i
+let pendingRequests = 0
+let busyOverlay = null
+let showTimer = null
+let closeTimer = null
+let safetyTimer = null
+
+function openBusyOverlay() {
+  if (busyOverlay) return
+  busyOverlay = Vue.prototype.$vs.loading({ text: 'กำลังดำเนินการ กรุณารอสักครู่...' })
+  safetyTimer = setTimeout(closeBusyOverlay, 60000)
+}
+function closeBusyOverlay() {
+  clearTimeout(safetyTimer)
+  pendingRequests = 0
+  if (busyOverlay) {
+    busyOverlay.close()
+    busyOverlay = null
+  }
+}
+function busyBegin(immediate) {
+  pendingRequests += 1
+  clearTimeout(closeTimer)
+  if (busyOverlay) return
+  if (immediate) {
+    clearTimeout(showTimer)
+    showTimer = null
+    openBusyOverlay()
+    return
+  }
+  if (!showTimer) {
+    showTimer = setTimeout(() => {
+      showTimer = null
+      if (pendingRequests > 0) openBusyOverlay()
+    }, 300)
+  }
+}
+function busyEnd() {
+  pendingRequests = Math.max(0, pendingRequests - 1)
+  if (pendingRequests === 0) {
+    clearTimeout(showTimer)
+    showTimer = null
+    // short grace so the next call of a series keeps the same overlay
+    closeTimer = setTimeout(closeBusyOverlay, 250)
+  }
+}
+
 // Every write (POST/PUT/PATCH/DELETE) to the API carries the signed-in user's
 // token, because the backend guards the building routes by who the user is
 // (global::is-record-building-staff). Reads are left as they were. Login and
@@ -43,8 +97,23 @@ axios.interceptors.request.use((config) => {
     const jwt = store.state.jwt
     if (jwt) config.headers = { ...config.headers, Authorization: 'Bearer ' + jwt }
   }
+  // login/register get the overlay too (writes), only the token part is skipped
+  if (isApi && (isWrite || SLOW_GET.test(url))) {
+    config.__busy = true
+    busyBegin(method === 'post' || HEAVY.test(url))
+  }
   return config
 })
+axios.interceptors.response.use(
+  (response) => {
+    if (response.config && response.config.__busy) busyEnd()
+    return response
+  },
+  (error) => {
+    if (error && error.config && error.config.__busy) busyEnd()
+    return Promise.reject(error)
+  }
+)
 
 Vue.config.productionTip = false
 Vue.use(Vuesax).use(IconsPlugin).use(BootstrapVue).use(VueApexCharts)
