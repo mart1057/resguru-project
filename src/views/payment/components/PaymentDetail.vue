@@ -1179,12 +1179,20 @@
           </div>
         </div>
         <div class="mt-[14px]">
-          <div class="text-custom">ยอดชำระ</div>
+          <div class="text-custom">ยอดชำระ (บางส่วน)</div>
           <div>
             <input
+              type="number"
+              min="0.01"
+              step="0.01"
+              :max="totalRemaining"
               class="w-[100%] h-[36px] rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
               v-model="partialPaymentForm.amount"
             />
+            <div class="text-[12px] text-[#8396A6] mt-[4px]">
+              ยอดคงเหลือทั้งหมด {{ $formatNumber(totalRemaining.toFixed(2)) }} บาท · ชำระบางส่วนต้องน้อยกว่ายอดคงเหลือ
+              (ถ้าชำระครบให้เลือก "ชำระเงิน")
+            </div>
           </div>
         </div>
         <div class="mt-[14px]">
@@ -1267,19 +1275,7 @@
 >
   <div>
     <div class="flex justify-between">
-      <div class="mt-[14px]">
-  <div class="text-custom">อัตราภาษีมูลค่าเพิ่ม (VAT)</div>
-  <div>
-    <select
-      class="w-[100%] h-[36px] rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
-      v-model="approvePaymentForm.vatRate"
-      @change="recalculateVat()"
-    >
-      <option value="0">0%</option>
-      <option value="7">7%</option>
-    </select>
-  </div>
-</div>
+      <div class="w-[24px]"></div>
       <div
         class="text-custom flex justify-center items-center text-[16px] font-bold"
       >
@@ -1318,119 +1314,45 @@
     ></div>
 
     <div class="mt-[14px]">
+      <!-- Preview of exactly what approving records: the payment is split over the
+           unpaid bills (oldest first) and each bill's lines in the backend's order. -->
       <table class="w-full border-collapse">
         <thead>
           <tr class="bg-[#F3F7FA]">
             <th class="p-2 border text-left">ลำดับ<br>No.</th>
             <th class="p-2 border text-left">รายการ<br>Desc</th>
-            <!-- <th class="p-2 border text-center">จำนวน<br>Qty</th> -->
-            <th class="p-2 border text-right">ราคา<br>Unit Price</th>
-            <!-- <th class="p-2 border text-right">จำนวนเงิน<br>Amount</th> -->
-            <th class="p-2 border text-right">ภาษี<br>Vat</th>
-            <th class="p-2 border text-right">รวมเงิน<br>Total Amount</th>
+            <th class="p-2 border text-right">ค้างชำระ<br>Owed</th>
+            <th class="p-2 border text-right">ชำระครั้งนี้<br>This payment</th>
+            <th class="p-2 border text-right">คงเหลือหลังชำระ<br>Remaining</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-if="Number(approvePaymentForm.carryOverAmount) > 0">
-            <td class="p-2 border text-center">1</td>
-            <td class="p-2 border">ยอดค้างยกมา (หนี้เก่า)</td>
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.carryOverAmount) }}</td>
-            <td class="p-2 border text-right">-</td>
-            <td class="p-2 border text-right">
-              <input
-                class="w-full h-[36px] rounded-[8px] pl-[8px] pr-[8px] text-custom text-right bg-white"
-                v-model="approvePaymentForm.carryOverAmount"
-                @change="recalculateVat()"
-              />
-            </td>
+          <tr v-for="(row, idx) in approveAllocation.rows" :key="row.key">
+            <td class="p-2 border text-center">{{ idx + 1 }}</td>
+            <td class="p-2 border">{{ row.label }}</td>
+            <td class="p-2 border text-right">{{ $formatNumber(row.owed.toFixed(2)) }}</td>
+            <td class="p-2 border text-right" :class="row.pay > 0 ? 'font-bold text-[#0B9A3C]' : ''">{{ $formatNumber(row.pay.toFixed(2)) }}</td>
+            <td class="p-2 border text-right">{{ $formatNumber(row.after.toFixed(2)) }}</td>
           </tr>
-          <tr>
-            <td class="p-2 border text-center">{{ carryRowOffset + 1 }}</td>
-            <td class="p-2 border">ค่าห้อง</td>
-            <!-- <td class="p-2 border text-center">1.00</td> -->
-            <!-- <td class="p-2 border text-right">0.00</td> -->
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.roomPrice) }}</td>
-            <td class="p-2 border text-right">-</td>
-            <td class="p-2 border text-right">
-              <input 
-                class="w-full h-[36px] rounded-[8px] pl-[8px] pr-[8px] text-custom text-right bg-white" 
-                v-model="approvePaymentForm.roomPrice" 
-                @change="recalculateVat()"
-              />
-            </td>
+          <tr v-if="approveAllocation.rows.length === 0">
+            <td colspan="5" class="p-2 border text-center text-[#8396A6]">ไม่มียอดค้างชำระ</td>
           </tr>
-          
-          <tr>
-            <td class="p-2 border text-center">{{ carryRowOffset + 2 }}</td>
-            <td class="p-2 border">ค่าน้ำ</td>
-            <!-- <td class="p-2 border text-center">-</td> -->
-            <!-- <td class="p-2 border text-right">-</td> -->
-            <td class="p-2 border text-right">{{ $formatNumber((approvePaymentForm.waterPrice-approvePaymentForm.waterPriceVat).toFixed(2)) }}</td>
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.waterPriceVat) }}</td>
-            <td class="p-2 border text-right">
-              <input 
-                class="w-full h-[36px] rounded-[8px] pl-[8px] pr-[8px] text-custom text-right bg-white" 
-                v-model="approvePaymentForm.waterPrice" 
-                @change="recalculateVat()"
-              />
-            </td>
+          <tr v-if="approveAllocation.leftover > 0" class="bg-[#FFF2BC]">
+            <td class="p-2 border text-center"></td>
+            <td class="p-2 border" colspan="3">ยอดที่เกิน (เก็บเป็นเครดิตหักบิลถัดไป)</td>
+            <td class="p-2 border text-right font-bold">{{ $formatNumber(approveAllocation.leftover.toFixed(2)) }}</td>
           </tr>
-          
-          <tr>
-            <td class="p-2 border text-center">{{ carryRowOffset + 3 }}</td>
-            <td class="p-2 border">ค่าไฟ</td>
-            <!-- <td class="p-2 border text-center">-</td> -->
-            <!-- <td class="p-2 border text-right">-</td> -->
-            <td class="p-2 border text-right">{{ $formatNumber((approvePaymentForm.electricPrice-approvePaymentForm.electricPriceVat).toFixed(2)) }}</td>
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.electricPriceVat) }}</td>
-            <td class="p-2 border text-right">
-              <input 
-                class="w-full h-[36px] rounded-[8px] pl-[8px] pr-[8px] text-custom text-right bg-white" 
-                v-model="approvePaymentForm.electricPrice" 
-                @change="recalculateVat()"
-              />
-            </td>
-          </tr>
-          
-          <tr>
-            <td class="p-2 border text-center">{{ carryRowOffset + 4 }}</td>
-            <td class="p-2 border">ค่าบริการ</td>
-            <!-- <td class="p-2 border text-center">1.00</td> -->
-            <!-- <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.communalPrice) }}</td> -->
-            <td class="p-2 border text-right">{{ $formatNumber((approvePaymentForm.communalPrice-approvePaymentForm.communalPriceVat).toFixed(2)) }}</td>
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.communalPriceVat) }}</td>
-            <td class="p-2 border text-right">
-              <input 
-                class="w-full h-[36px] rounded-[8px] pl-[8px] pr-[8px] text-custom text-right bg-white" 
-                v-model="approvePaymentForm.communalPrice" 
-                @change="recalculateVat()"
-              />
-            </td>
-          </tr>
-
-          <tr>
-            <td class="p-2 border text-center">{{ carryRowOffset + 5 }}</td>
-            <td class="p-2 border">ค่าอื่นๆ</td>
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.otherPrice) }}</td>
-            <td class="p-2 border text-right">-</td>
-            <td class="p-2 border text-right">
-              <input
-                class="w-full h-[36px] rounded-[8px] pl-[8px] pr-[8px] text-custom text-right bg-white"
-                v-model="approvePaymentForm.otherPrice"
-                @change="recalculateVat()"
-              />
-            </td>
-          </tr>
-
-          
           <tr class="bg-[#F3F7FA]">
             <td colspan="2" class="p-2 border text-right font-bold">รวม</td>
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.subtotal) }}</td>
-            <td class="p-2 border text-right">{{ $formatNumber(approvePaymentForm.vat) }}</td>
-            <td class="p-2 border text-right font-bold">{{ $formatNumber(approvePaymentForm.total) }}</td>
+            <td class="p-2 border text-right font-bold">{{ $formatNumber(approveAllocation.totalOwed.toFixed(2)) }}</td>
+            <td class="p-2 border text-right font-bold">{{ $formatNumber(approveAllocation.totalPay.toFixed(2)) }}</td>
+            <td class="p-2 border text-right font-bold">{{ $formatNumber(approveAllocation.totalAfter.toFixed(2)) }}</td>
           </tr>
         </tbody>
       </table>
+      <div class="text-[12px] text-[#8396A6] mt-[6px]">
+        ตัดยอดตามลำดับ: ยอดค้างยกมา → ค่าห้อง → ค่าน้ำ → ค่าไฟ → ค่าส่วนกลาง → ค่าอื่นๆ → VAT (บิลเก่าสุดก่อน)
+      </div>
     </div>
 
     <div class="flex mt-[30px]">
@@ -1511,7 +1433,7 @@
 <script>
 import axios from "axios";
 import { authHeaders } from "@/utils/authHeaders";
-import { getVatRate } from "@/utils/billMath";
+import { getVatRate, billOwed, allocatePayment, PAY_LINES } from "@/utils/billMath";
 import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { convertDateNoTime } from "@/components/hook/hook";
 import download from "downloadjs";
@@ -1681,9 +1603,56 @@ export default {
     this.getEvidence();
   },
   computed: {
-    // The approve popup lists the old-debt row first; the other rows shift down by one.
-    carryRowOffset() {
-      return Number(this.approvePaymentForm.carryOverAmount) > 0 ? 1 : 0;
+    // Everything the contract still owes, over all its bills (same rule as the backend).
+    totalRemaining() {
+      return this.toMoney(
+        (this.userInvoice || []).reduce(
+          (sum, invoice) => sum + billOwed(invoice.attributes || {}),
+          0
+        )
+      );
+    },
+    // What approving the open slip will record: the payment (after the fine) is split
+    // over the contract's unpaid bills, oldest first, with the same allocatePayment()
+    // the backend runs, so this preview and the saved receipts always agree.
+    approveAllocation() {
+      const payment = this.toMoney(
+        this.approvePaymentForm.afterFine || this.approvePaymentForm.amount || 0
+      );
+      const bills = (this.userInvoice || [])
+        .map((invoice) => ({ id: invoice.id, ...(invoice.attributes || {}) }))
+        .filter((bill) => billOwed(bill) > 0)
+        .sort((a, b) => a.id - b.id);
+
+      const totals = {};
+      PAY_LINES.forEach((line) => {
+        totals[line.key] = { owed: 0, pay: 0 };
+      });
+      let rest = payment;
+      bills.forEach((bill) => {
+        const allocation = allocatePayment(bill, Math.min(rest, billOwed(bill)));
+        PAY_LINES.forEach((line) => {
+          totals[line.key].owed = this.toMoney(totals[line.key].owed + allocation.owed[line.key]);
+          totals[line.key].pay = this.toMoney(totals[line.key].pay + allocation.lines[line.key]);
+        });
+        rest = this.toMoney(rest - allocation.applied);
+      });
+
+      const rows = PAY_LINES.filter((line) => totals[line.key].owed > 0).map((line) => ({
+        key: line.key,
+        label: line.label,
+        owed: totals[line.key].owed,
+        pay: totals[line.key].pay,
+        after: this.toMoney(totals[line.key].owed - totals[line.key].pay),
+      }));
+      const sum = (field) => this.toMoney(rows.reduce((acc, row) => acc + row[field], 0));
+      return {
+        rows,
+        leftover: rest,
+        totalOwed: sum("owed"),
+        totalPay: sum("pay"),
+        totalAfter: sum("after"),
+      };
     },
   },
   methods: {
@@ -2037,7 +2006,7 @@ export default {
     selectMenu(menu_option, tr, trID) {
       if (menu_option == "Full Payment") {
         // this.fullPaymentForm.amount = tr.attributes.totaluserPayRemain
-        this.fullPaymentForm.amount = this.userPayRemain;
+        this.fullPaymentForm.amount = this.totalRemaining;
         this.fullPaymentForm.invoiceName = tr.attributes.invoiceNumber;
         // this.fullPaymentForm.invoiceName = generateReNumber()
         this.fullPaymentForm.building = tr.attributes.building.data.id;
@@ -2049,7 +2018,8 @@ export default {
         this.createFullpayment = true;
       } else if (menu_option == "Partial Payment") {
         const now = new Date();
-        this.partialPaymentForm.amount = this.userPayRemain;
+        // Partial: the admin types the amount; it must be less than what is left.
+        this.partialPaymentForm.amount = "";
         // this.partialPaymentForm.invoiceName = tr.attributes.invoiceNumber
         // this.fullPaymentForm.invoiceName = generateReNumber()
 
@@ -2086,56 +2056,16 @@ export default {
     this.approvePaymentForm.afterFine = evidencePayment.attributes.amount;
     this.approvePaymentForm.evidenceStatus = evidencePayment.attributes.evidenceStatus;
     
-    const invoicesForApproval = (
-      this.userUnpaidInvoice.length > 0
-        ? this.userUnpaidInvoice
-        : this.userInvoice.length > 0
-          ? [this.getLatestInvoice(this.userInvoice)]
-          : []
-    ).filter(Boolean);
-
-    const primaryInvoice = this.getLatestInvoice(invoicesForApproval) || invoicesForApproval[0] || null;
-
+    // The popup previews the split with `approveAllocation` (computed); here we only
+    // remember which bill is shown as the invoice number.
+    const unpaidBills = (this.userInvoice || []).filter((invoice) => billOwed(invoice.attributes || {}) > 0);
+    const primaryInvoice = unpaidBills[unpaidBills.length - 1] || this.getLatestInvoice(this.userInvoice);
     if (primaryInvoice) {
-      const paymentSummary = this.buildApprovePaymentSummary(invoicesForApproval);
-
-      this.approvalAllocationBase = {
-        roomPrice: paymentSummary.roomPrice,
-        waterPrice: paymentSummary.waterPrice,
-        electricPrice: paymentSummary.electricPrice,
-        communalPrice: paymentSummary.communalPrice,
-        otherPrice: paymentSummary.otherPrice,
-        carryOverAmount: paymentSummary.carryOverAmount,
-      };
-
-      this.approvePaymentForm.roomPrice = paymentSummary.roomPrice.toFixed(2);
-      this.approvePaymentForm.waterPrice = paymentSummary.waterPrice.toFixed(2);
-      this.approvePaymentForm.electricPrice = paymentSummary.electricPrice.toFixed(2);
-      this.approvePaymentForm.communalPrice = paymentSummary.communalPrice.toFixed(2);
-      this.approvePaymentForm.otherPrice = paymentSummary.otherPrice.toFixed(2);
-      this.approvePaymentForm.carryOverAmount = paymentSummary.carryOverAmount.toFixed(2);
-      this.approvePaymentForm.carryOverLabel = paymentSummary.carryOverLabel;
-      this.approvePaymentForm.vat = paymentSummary.vat.toFixed(2);
-      // Use the actual VAT from the primary invoice: if it's 0, rate is 0%; otherwise use building rate
-      this.approvePaymentForm.vatRate = paymentSummary.vat > 0 ? this.getCurrentBuildingVatRate() : 0;
-      this.approvePaymentForm.subtotal = (
-        paymentSummary.roomPrice +
-        paymentSummary.waterPrice +
-        paymentSummary.electricPrice +
-        paymentSummary.communalPrice +
-        paymentSummary.otherPrice +
-        paymentSummary.carryOverAmount
-      ).toFixed(2);
-      this.approvePaymentForm.total = this.userPayRemain
-        ? this.userPayRemain.toFixed(2)
-        : paymentSummary.total.toFixed(2);
       this.approvePaymentForm.invoiceNumber =
-        invoicesForApproval.length > 1
-          ? `${primaryInvoice.attributes.invoiceNumber} +${invoicesForApproval.length - 1}`
+        unpaidBills.length > 1
+          ? `${primaryInvoice.attributes.invoiceNumber} +${unpaidBills.length - 1}`
           : primaryInvoice.attributes.invoiceNumber;
       this.approvePaymentForm.invoiceID = primaryInvoice.id;
-
-      this.applyPaymentAllocationToApprovalForm();
     }
     
     // Set evidence details
@@ -2174,6 +2104,12 @@ export default {
       }
     },
     createFullPayment() {
+      if (!(this.totalRemaining > 0)) {
+        this.$showNotification("danger", "ไม่มียอดค้างชำระ");
+        return;
+      }
+      // "Full" always pays exactly what is left.
+      this.fullPaymentForm.amount = this.totalRemaining;
       axios
         .post("https://api.resguru.app/api/tenant-evidence-payments", {
           data: {
@@ -2294,6 +2230,18 @@ export default {
       return list.includes(id);
     },
     createPartial() {
+      const partialAmount = this.toMoney(this.partialPaymentForm.amount);
+      if (!(partialAmount > 0)) {
+        this.$showNotification("danger", "กรุณาระบุยอดชำระ");
+        return;
+      }
+      if (partialAmount >= this.totalRemaining) {
+        this.$showNotification(
+          "danger",
+          `ชำระบางส่วนต้องน้อยกว่ายอดคงเหลือ (${this.totalRemaining} บาท) ถ้าชำระครบให้เลือก "ชำระเงิน"`
+        );
+        return;
+      }
       // Validate required fields
       if (!this.partialPaymentForm.paymentDate || !this.partialPaymentForm.paymentTime) {
         this.$showNotification("danger", "กรุณาระบุ วันที่ชำระ และ เวลา");
@@ -2682,7 +2630,6 @@ createReceipt() {
       const afterFine = Math.max(0, amount - fineAmount);
       
       this.approvePaymentForm.afterFine = Number(afterFine.toFixed(2));
-      this.applyPaymentAllocationToApprovalForm();
     },
     
     getNextReceiptNumber(baseNumber) {
