@@ -235,7 +235,10 @@
                                             <input
                                                 class="h-10 w-24 bg-gray-50 border border-gray-300 rounded-lg text-center text-base focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
                                                 type="number"
+                                                min="0"
                                                 v-model="item.price"
+                                                @keydown="blockNegativeKey($event)"
+                                                @input="clampPrice(item)"
                                                 :disabled="item.checked == true"
                                                 placeholder="0"
                                             />
@@ -695,8 +698,8 @@
               </button>
               <button
                 @click="darftBill()"
-                :disabled="hasMeterError()"
-                :class="hasMeterError() ? 'opacity-50 cursor-not-allowed' : ''"
+                :disabled="hasMeterError() || busy"
+                :class="hasMeterError() || busy ? 'opacity-50 cursor-not-allowed' : ''"
                 class="bg-[#003765] ml-[8px] mb-[36px] rounded-[12px] flex justify-center items-center mt-[8px] pl-[14px] pr-[14px] pt-[4px] pb-[4px]"
               >
                 <div class="flex">
@@ -735,7 +738,7 @@
           <vs-button
             @click="submitBill()"
             color="#003765"
-            :disabled="check_final == false || hasMeterError()"
+            :disabled="check_final == false || hasMeterError() || busy"
           >
             <div class="text-[white] text-[14px]">{{ isBuildingOwner ? 'ยืนยันการย้ายออก' : 'ส่งให้เจ้าของ' }}</div>
           </vs-button>
@@ -854,6 +857,8 @@ export default {
       move_confirm: false,
       payment: false,
       move_done: false,
+      // True while a save is running: shows the loading overlay and ignores more clicks.
+      busy: false,
       // Third option of the tab: move the tenant to another room instead of out.
       transferMode: false,
       // Pending move-out request / saved draft of this contract, and whether the
@@ -974,6 +979,7 @@ export default {
     // An admin cannot act again while the owner's confirmation is pending.
     moveOutActionDisabled() {
       return (
+        this.busy ||
         this.moveOutConfirmed ||
         this.hasMeterError() ||
         (!this.isBuildingOwner && this.isPendingRequest)
@@ -995,6 +1001,14 @@ export default {
     }, 1000);
   },
   methods: {
+    // Checklist prices cannot be negative: block the minus/exponent keys and reset a
+    // pasted negative value to 0.
+    blockNegativeKey(event) {
+      if (["-", "+", "e", "E"].includes(event.key)) event.preventDefault();
+    },
+    clampPrice(item) {
+      if (this.toNumber(item.price) < 0) item.price = 0;
+    },
     addOptions(item) {
       item.remark = item.remark || "เสียหาย";
       const optionIndex = this.options.findIndex(
@@ -1059,46 +1073,61 @@ export default {
         if (!isOk) this.addOptions(restoredItem);
       });
     },
-    // Saves the checklist ONE REQUEST AT A TIME. The list is ~35 rows and used to be
-    // sent all at once; every row re-orders the same room-history link table in
-    // the database, and the parallel requests deadlocked each other
-    // (ER_LOCK_DEADLOCK in the server log), which could drop or mis-order rows.
+    // Saves ONLY the damaged checklist rows (plus removes rows that are no longer
+    // damaged). A row that is not saved reads back as "ไม่เสียหาย" (the default state
+    // in resetInspectionState), so the ~30 OK rows never need a request: the save
+    // went from ~35 requests to one per damaged item. Requests run ONE AT A TIME
+    // because each write re-orders the same room-history link table and parallel
+    // requests deadlocked each other (ER_LOCK_DEADLOCK in the server log).
     async syncRoomDetectHistories(roomHistoryId, existingItems = []) {
-      // Persist the FULL checklist (every fixed item + any custom ones), each
-      // tagged เสียหาย / ไม่เสียหาย, so the record matches what the owner app
-      // writes and a web draft-save never drops the "OK" rows.
       const allItems = [...this.list_items, ...this.items_other];
       const currentNames = new Set(allItems.map((item) => item.name));
+      const savedById = new Map(existingItems.map((item) => [item.id, item]));
       const results = [];
 
       for (const element of allItems) {
         const damaged = element.check === true && element.checked !== true;
-        const payload = {
-          data: {
-            remark: damaged ? "เสียหาย" : "ไม่เสียหาย",
-            charge: damaged ? this.toNumber(element.price) : 0,
-            room_history: roomHistoryId,
-            name: element.name,
-          },
-        };
 
-        let response;
-        if (element.id) {
-          response = await axios.put(
-            "https://api.resguru.app/api/room-detect-histories/" + element.id,
-            payload
-          );
-          element.id = response.data?.data?.id || element.id;
-        } else {
-          response = await axios.post(
-            "https://api.resguru.app/api/room-detect-histories",
-            payload
-          );
-          element.id = response.data?.data?.id;
+        if (damaged) {
+          const payload = {
+            data: {
+              remark: "เสียหาย",
+              charge: Math.max(0, this.toNumber(element.price)),
+              room_history: roomHistoryId,
+              name: element.name,
+            },
+          };
+          let response;
+          if (element.id) {
+            response = await axios.put(
+              "https://api.resguru.app/api/room-detect-histories/" + element.id,
+              payload
+            );
+            element.id = response.data?.data?.id || element.id;
+          } else {
+            response = await axios.post(
+              "https://api.resguru.app/api/room-detect-histories",
+              payload
+            );
+            element.id = response.data?.data?.id;
+          }
+          results.push(response);
+        } else if (element.id) {
+          // Saved earlier as damaged, now OK: drop the row. (An old "ไม่เสียหาย" row
+          // from before this change is left alone; it still reads back as OK.)
+          const saved = savedById.get(element.id);
+          if (saved && saved.attributes?.remark !== "ไม่เสียหาย") {
+            results.push(
+              await axios.delete(
+                "https://api.resguru.app/api/room-detect-histories/" + element.id
+              )
+            );
+            element.id = undefined;
+          }
         }
-        results.push(response);
       }
 
+      // Custom rows that were removed from the list.
       for (const item of existingItems) {
         if (!currentNames.has(item.attributes?.name)) {
           results.push(
@@ -1281,7 +1310,7 @@ export default {
     },
     totalBillItems() {
       return this.options.reduce((totalPrice, item) => {
-        return totalPrice + this.toNumber(item.price);
+        return totalPrice + Math.max(0, this.toNumber(item.price));
       }, 0);
     },
     toNumber(value) {
@@ -1539,13 +1568,28 @@ export default {
         });
     },
     darftBill() {
-      this.saveMoveOutDraft({ moveOutDraft: this.getMoveOutDraft() })
-        .then(() => {
-          this.$showNotification("#3A89CB", "บันทึกแบบร่างสำเร็จ");
-        })
-        .catch((error) => {
-          console.error(error);
-          this.$showNotification("danger", "บันทึกแบบร่างไม่สำเร็จ");
+      return this.runBusy("กำลังบันทึกแบบร่าง...", () =>
+        this.saveMoveOutDraft({ moveOutDraft: this.getMoveOutDraft() })
+          .then(() => {
+            this.$showNotification("#3A89CB", "บันทึกแบบร่างสำเร็จ");
+          })
+          .catch((error) => {
+            console.error(error);
+            this.$showNotification("danger", "บันทึกแบบร่างไม่สำเร็จ");
+          })
+      );
+    },
+    // Runs a save with the loading overlay and ignores clicks while it runs (a double
+    // click used to send the settlement twice).
+    runBusy(text, task) {
+      if (this.busy) return Promise.resolve();
+      this.busy = true;
+      const loading = this.$vs.loading({ text });
+      return Promise.resolve()
+        .then(task)
+        .finally(() => {
+          loading.close();
+          this.busy = false;
         });
     },
     // The dialog's confirm button: the owner finishes the move-out, an admin
@@ -1556,6 +1600,9 @@ export default {
     // Admin: publish the move-out as "Pending". Owner and admins are notified
     // (room-history lifecycle). Nothing is closed yet.
     requestMoveOut() {
+      return this.runBusy("กำลังส่งให้เจ้าของยืนยัน...", () => this.sendMoveOutRequest());
+    },
+    sendMoveOutRequest() {
       return this.saveMoveOutDraft({
         publishedAt: Date.now(),
         confirmStatus: "Pending",
@@ -1575,6 +1622,9 @@ export default {
     // bills, ends the contract, frees the room and confirms the record together
     // (all or nothing).
     confirmMoveOut() {
+      return this.runBusy("กำลังย้ายออก กรุณารอสักครู่...", () => this.finishMoveOut());
+    },
+    finishMoveOut() {
       return this.saveMoveOutDraft({ moveOutDraft: this.getMoveOutDraft() })
         .then((historyId) =>
           axios.post(
