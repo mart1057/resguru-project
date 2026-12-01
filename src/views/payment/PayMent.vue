@@ -686,7 +686,7 @@
             <div
               class="text-custom flex justify-center items-center text-[16px] font-bold"
             >
-              แนบหลักฐานการชำระเงิน
+              บันทึกการชำระเงิน
             </div>
             <div @click="createPartialPayment = false" class="cursor-pointer">
               <svg
@@ -867,18 +867,23 @@
             </div>
           </div>
           <div class="mt-[14px]">
-            <div class="text-custom">ยอดชำระ (บางส่วน)</div>
+            <div class="flex justify-between items-center">
+              <div class="text-custom">ยอดชำระ</div>
+              <div class="text-[13px] text-[#165D98] cursor-pointer underline" @click="partialPaymentForm.amount = partialMaxAmount">
+                เต็มจำนวน
+              </div>
+            </div>
             <div>
               <input
                 type="number"
                 min="0.01"
                 step="0.01"
-                :max="partialMaxAmount"
                 class="w-[100%] h-[36px] rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
                 v-model="partialPaymentForm.amount"
               />
-              <div class="text-[12px] text-[#8396A6] mt-[4px]">
-                ยอดคงเหลือ {{ partialMaxAmount }} บาท · ชำระบางส่วนต้องน้อยกว่ายอดคงเหลือ
+              <div class="text-[12px] text-[#8396A6] mt-[4px]">ยอดคงเหลือ {{ partialMaxAmount }} บาท</div>
+              <div class="text-[13px] font-semibold mt-[2px]" :class="paymentPreview.color">
+                {{ paymentPreview.text }}
               </div>
             </div>
           </div>
@@ -1038,6 +1043,18 @@ export default {
     this.getfloor();
   },
   computed: {
+    // Says what the typed amount means: full, partial (with what stays) or more than owed.
+    paymentPreview() {
+      const amount = Math.round((Number(this.partialPaymentForm.amount) || 0) * 100) / 100;
+      const owed = Math.round((Number(this.partialMaxAmount) || 0) * 100) / 100;
+      const baht = (v) => `${this.$formatNumber((Math.round(v * 100) / 100).toFixed(2))} บาท`;
+      if (!(amount > 0)) return { text: "กรุณาระบุยอดชำระ", color: "text-[#D44769]" };
+      if (amount === owed) return { text: "ชำระเต็มจำนวน", color: "text-[#0B9A3C]" };
+      if (amount < owed) {
+        return { text: `ชำระบางส่วน คงเหลือหลังชำระ ${baht(owed - amount)}`, color: "text-[#D48C00]" };
+      }
+      return { text: `ชำระเกินยอด ${baht(amount - owed)} (เก็บเป็นเครดิตหักบิลถัดไป)`, color: "text-[#165D98]" };
+    },
     selectedGenerateableRoomIds() {
       return (this.selected || [])
         .filter((room) => this.canRoomGenerateInvoice(room))
@@ -1137,9 +1154,9 @@ export default {
         this.partialPaymentForm.invoiceID = bill.id;
         this.partialPaymentForm.roomName = roomdata.RoomNumber;
         this.partialPaymentForm.roomID = roomdata.id;
-        // What is left on the bill; a partial payment must be less than this.
+        // One dialog for full and partial payments: starts at what is left.
         this.partialMaxAmount = this.getExpectedRemain(bill);
-        this.partialPaymentForm.amount = "";
+        this.partialPaymentForm.amount = this.partialMaxAmount;
         this.partialPaymentForm.userID = roomdata.user_sign_contract.id;
         this.partialPaymentForm.building = roomdata.room_building.id;
         this.partialPaymentForm.paymentType = "Bank";
@@ -1211,10 +1228,6 @@ export default {
         this.$showNotification("danger", "กรุณาระบุยอดชำระ");
         return false;
       }
-      if (partialAmount >= this.partialMaxAmount) {
-        this.$showNotification("danger", `ชำระบางส่วนต้องน้อยกว่ายอดคงเหลือ (${this.partialMaxAmount} บาท)`);
-        return false;
-      }
       axios
         .post("https://api.resguru.app/api/tenant-evidence-payments", {
           data: {
@@ -1276,15 +1289,14 @@ export default {
                 console.log(error);
               });
           }
-          this.$showNotification("#3A89CB", "แก้ไขข้อมูลบริการสำเร็จ");
-        })
-        .finally(() => {
-          this.getfloor();
-          this.$showNotification("#3A89CB", "สร้างการชำระเงินสำเร็จ");
+          this.$showNotification("#3A89CB", "บันทึกการชำระเงินสำเร็จ");
         })
         .catch((error) => {
           const errorMessage = this.$errMsg(error, 'บันทึกข้อมูล');
-          this.$showNotification("danger", "พบข้อผิดพลาดในการสร้างการชำระเงิน");
+          this.$showNotification("danger", errorMessage);
+        })
+        .finally(() => {
+          this.getfloor();
         });
       this.createPartialPayment = false;
     },
