@@ -338,7 +338,7 @@
             class="!float-right"
             id="createPaymentButton"
             :active="active == 1"
-            @click="selectMenu('Partial Payment', userInvoice[0])"
+            @click="selectMenu('Record Payment', userInvoice[0])"
           >
             เพิ่มหลักฐานการชำระเงิน
           </vs-button>
@@ -874,106 +874,6 @@
       </div>
     </div>
 
-    <!-- <b-modal centered v-model="createFullpayment" size="l" hide-backdrop hide-header-close hide-header hide-footer
-            class="p-[-20px] text-custom">
-            <div>
-                <div class="flex justify-between">
-                    <div class="text-custom flex justify-center items-center text-[16px] font-bold">
-                        แนบหลักฐานการชำระแบบเต็มจำนวน</div>
-                    <div @click="createFullpayment = false" class="cursor-pointer">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <mask id="mask0_417_4814" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0"
-                                width="24" height="24">
-                                <rect width="24" height="24" fill="#D9D9D9" />
-                            </mask>
-                            <g mask="url(#mask0_417_4814)">
-                                <path
-                                    d="M12.0005 13.0538L6.92737 18.1269C6.78892 18.2654 6.61489 18.3362 6.40527 18.3394C6.19567 18.3426 6.01844 18.2718 5.87357 18.1269C5.72869 17.982 5.65625 17.8064 5.65625 17.6C5.65625 17.3936 5.72869 17.218 5.87357 17.0731L10.9466 12L5.87357 6.92689C5.73511 6.78844 5.66427 6.6144 5.66107 6.40479C5.65786 6.19519 5.72869 6.01795 5.87357 5.87309C6.01844 5.7282 6.19407 5.65576 6.40047 5.65576C6.60687 5.65576 6.78251 5.7282 6.92737 5.87309L12.0005 10.9462L17.0736 5.87309C17.212 5.73462 17.3861 5.66379 17.5957 5.66059C17.8053 5.65737 17.9825 5.7282 18.1274 5.87309C18.2723 6.01795 18.3447 6.19359 18.3447 6.39999C18.3447 6.60639 18.2723 6.78202 18.1274 6.92689L13.0543 12L18.1274 17.0731C18.2658 17.2115 18.3367 17.3856 18.3399 17.5952C18.3431 17.8048 18.2723 17.982 18.1274 18.1269C17.9825 18.2718 17.8069 18.3442 17.6005 18.3442C17.3941 18.3442 17.2184 18.2718 17.0736 18.1269L12.0005 13.0538Z"
-                                    fill="#5C6B79" />
-                            </g>
-                        </svg>
-                    </div>
-                </div>
-                <div class="w-[100%] h-[1px]  mt-[24px] mb-[14px] bg-gray-200 border-0 dark:bg-gray-700"></div>
-                <div class="text-custom">เลขที่ใบแจ้งหนี้ (Invoice)</div>
-                <div>
-                    <input disabled
-                        class="w-[100%] h-[36px]  rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
-                        v-model="fullPaymentForm.invoiceName" />
-                    <input class="w-[100%] h-[36px]  rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
-                        v-model="fullPaymentForm.invoiceID" hidden />
-                </div>
-                <div class="mt-[14px]">
-                    <div class="text-custom">ชื่อธนาคาร</div>
-                    <div>
-                        <input class="w-[100%] h-[36px]  rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
-                            v-model="fullPaymentForm.bankName" />
-                    </div>
-                </div>
-                <div class="mt-[14px]">
-                    <div class="text-custom">ชื่อผู้โอน</div>
-                    <div>
-                        <input class="w-[100%] h-[36px]  rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
-                            v-model="fullPaymentForm.accountBankName" />
-                        <input class="w-[100%] h-[36px]  rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
-                            v-model="fullPaymentForm.userID" hidden />
-                    </div>
-                </div>
-                <div class="mt-[14px]">
-                    <div class="text-custom">ยอดโอน (เต็มจำนวน)</div>
-                    <div>
-                        <input disabled
-                            class="w-[100%] h-[36px]  rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
-                            v-model="fullPaymentForm.amount" />
-                    </div>
-                </div>
-                <div class="mt-[14px]">
-                    <div class="text-custom">วันที่</div>
-                    <div>
-                        <DateField class="w-[100%] mt-[8px]"
-                            v-model="fullPaymentForm.paymentDate" />
-                    </div>
-                </div>
-                <div class="mt-[14px]">
-                    <div class="text-custom">เวลา</div>
-                    <div>
-                        <input type="time"
-                            class="w-[100%] h-[36px]  rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
-                            v-model="fullPaymentForm.paymentTime" />
-                    </div>
-                </div>
-                <div class="mt-[14px]">
-                    <div class="text-custom">แนบหลักฐานการโอน</div>
-                    <div class="mt-[4px] flex">
-                        <input class="h-[28px] w-[120px] rounded-[12px] border flex justify-start" id="upload"
-                            ref="FullPayment" hidden @change="setUploadFileFullPayment()" type="file" />
-                        <label for="upload">
-                            <div
-                                class="h-[28px] w-[120px] flex justify-center text-custom items-center bg-[#165D98] text-[14px] text-[white] rounded-[12px] cursor-pointer">
-                                อัพโหลดรูปภาพ</div>
-                        </label>
-                        <div v-if="this.fileFullPayment.name"
-                            class="text-[#5C6B79] text-custom flex justify-center items-center ml-[8px] text-[12px]">
-                            {{ this.fileFullPayment.name }}</div>
-                        <div v-else
-                            class="text-[#5C6B79] text-custom flex justify-center items-center ml-[8px] text-[12px]">
-                            ยังไม่ได้เลือกไฟล์</div>
-                    </div>
-                </div>
-                <div class="flex justify-end mt-[30px]">
-                    <div>
-                        <vs-button dark shadow @click="createFullpayment = false">
-                            <div class="text-custom">ยกเลิก</div>
-                        </vs-button>
-                    </div>
-                    <div>
-                        <vs-button @click="createFullPayment()" color="#003765">
-                            <div class="text-custom">บันทึก</div>
-                        </vs-button>
-                    </div>
-                </div>
-            </div>
-        </b-modal> -->
 
     <b-modal
       centered
@@ -990,7 +890,7 @@
           <div
             class="text-custom flex justify-center items-center text-[16px] font-bold"
           >
-            แนบหลักฐานการชำระเงิน
+            บันทึกการชำระเงิน
           </div>
           <div @click="createPartialPayment = false" class="cursor-pointer">
             <svg
@@ -1179,19 +1079,25 @@
           </div>
         </div>
         <div class="mt-[14px]">
-          <div class="text-custom">ยอดชำระ (บางส่วน)</div>
+          <div class="flex justify-between items-center">
+            <div class="text-custom">ยอดชำระ</div>
+            <div class="text-[13px] text-[#165D98] cursor-pointer underline" @click="partialPaymentForm.amount = totalRemaining">
+              เต็มจำนวน
+            </div>
+          </div>
           <div>
             <input
               type="number"
               min="0.01"
               step="0.01"
-              :max="totalRemaining"
               class="w-[100%] h-[36px] rounded-[12px] pl-[8px] pr-[8px] text-custom bg-[#F3F7FA] mt-[8px]"
               v-model="partialPaymentForm.amount"
             />
             <div class="text-[12px] text-[#8396A6] mt-[4px]">
-              ยอดคงเหลือทั้งหมด {{ $formatNumber(totalRemaining.toFixed(2)) }} บาท · ชำระบางส่วนต้องน้อยกว่ายอดคงเหลือ
-              (ถ้าชำระครบให้เลือก "ชำระเงิน")
+              ยอดคงเหลือทั้งหมด {{ $formatNumber(totalRemaining.toFixed(2)) }} บาท
+            </div>
+            <div class="text-[13px] font-semibold mt-[2px]" :class="paymentPreview.color">
+              {{ paymentPreview.text }}
             </div>
           </div>
         </div>
@@ -1255,7 +1161,7 @@
             </vs-button>
           </div>
           <div>
-            <vs-button @click="createPartial()" color="#003765">
+            <vs-button @click="savePayment()" color="#003765">
               <div class="text-custom">บันทึก</div>
             </vs-button>
           </div>
@@ -1447,7 +1353,6 @@ export default {
     return {
       popup_filter: false,
       menu_option: 0,
-      createFullpayment: false,
       createPartialPayment: false,
       createApprovePayment: false,
       tab: 1,
@@ -1516,20 +1421,7 @@ export default {
       userProfileImage: "",
       userEvidencePayment: [],
       PartialPayment: [],
-      fileFullPayment: [],
       filePartialPayment: [],
-      fullPaymentForm: {
-        invoiceID: "",
-        invoiceName: "",
-        roomName: "",
-        userID: "",
-        bankName: "",
-        accountBankName: "",
-        amount: 0,
-        paymentDate: "",
-        paymentTime: "",
-        building: "",
-      },
       partialPaymentForm: {
         invoiceID: "",
         invoiceName: "",
@@ -1617,6 +1509,18 @@ export default {
           0
         )
       );
+    },
+    // Says what the typed amount means: full, partial (with what stays) or more than owed.
+    paymentPreview() {
+      const amount = this.toMoney(this.partialPaymentForm.amount);
+      const owed = this.totalRemaining;
+      const baht = (v) => `${this.$formatNumber(this.toMoney(v).toFixed(2))} บาท`;
+      if (!(amount > 0)) return { text: "กรุณาระบุยอดชำระ", color: "text-[#D44769]" };
+      if (amount === owed) return { text: "ชำระเต็มจำนวน", color: "text-[#0B9A3C]" };
+      if (amount < owed) {
+        return { text: `ชำระบางส่วน คงเหลือหลังชำระ ${baht(owed - amount)}`, color: "text-[#D48C00]" };
+      }
+      return { text: `ชำระเกินยอด ${baht(amount - owed)} (เก็บเป็นเครดิตหักบิลถัดไป)`, color: "text-[#165D98]" };
     },
     // What approving the open slip will record: the payment (after the fine) is split
     // over the contract's unpaid bills, oldest first, with the same allocatePayment()
@@ -2011,22 +1915,15 @@ export default {
         });
     },
     selectMenu(menu_option, tr, trID) {
-      if (menu_option == "Full Payment") {
-        // this.fullPaymentForm.amount = tr.attributes.totaluserPayRemain
-        this.fullPaymentForm.amount = this.totalRemaining;
-        this.fullPaymentForm.invoiceName = tr.attributes.invoiceNumber;
-        // this.fullPaymentForm.invoiceName = generateReNumber()
-        this.fullPaymentForm.building = tr.attributes.building.data.id;
-        this.fullPaymentForm.userID = tr.attributes.user_sign_contract.data.id;
-        this.fullPaymentForm.invoiceID = tr.id;
-        this.fullPaymentForm.accountBankName =
-          this.userProfile.firstName + " " + this.userProfile.lastName;
-        // this.fullPaymentForm.accountBankName = "test"
-        this.createFullpayment = true;
-      } else if (menu_option == "Partial Payment") {
+      if (menu_option == "Record Payment") {
+        // One dialog for full and partial payments.
+        if (!tr || !(this.totalRemaining > 0)) {
+          this.$showNotification("danger", "ไม่มียอดค้างชำระ");
+          return;
+        }
         const now = new Date();
-        // Partial: the admin types the amount; it must be less than what is left.
-        this.partialPaymentForm.amount = "";
+        // Starts at the full remaining amount; type less for a partial payment.
+        this.partialPaymentForm.amount = this.totalRemaining;
         // this.partialPaymentForm.invoiceName = tr.attributes.invoiceNumber
         // this.fullPaymentForm.invoiceName = generateReNumber()
 
@@ -2110,88 +2007,6 @@ export default {
         this.createApprovePayment = true;
       }
     },
-    createFullPayment() {
-      if (!(this.totalRemaining > 0)) {
-        this.$showNotification("danger", "ไม่มียอดค้างชำระ");
-        return;
-      }
-      // "Full" always pays exactly what is left.
-      this.fullPaymentForm.amount = this.totalRemaining;
-      axios
-        .post("https://api.resguru.app/api/tenant-evidence-payments", {
-          data: {
-            tenant_bill: this.fullPaymentForm.invoiceID,
-            user_sign_contract: this.fullPaymentForm.userID,
-            // bankName = the bank picked in the dialog; payerName = who transferred.
-            // (They were swapped, and accountBankName is not in the schema so the
-            // bank was dropped by the API.)
-            bankName: this.fullPaymentForm.bankName,
-            payerName: this.fullPaymentForm.accountBankName,
-            amount: this.fullPaymentForm.amount,
-            paymentDate:
-              this.fullPaymentForm.paymentDate != ""
-                ? this.fullPaymentForm.paymentDate
-                : new Date(),
-            paymentTime:
-              this.fullPaymentForm.paymentTime != ""
-                ? this.fullPaymentForm.paymentTime
-                : new Date().toTimeString,
-            building: this.fullPaymentForm.building,
-            room: this.$route.query.roomID,
-          },
-        })
-        .then((resp) => {
-          axios
-            .put(
-              "https://api.resguru.app/api/tenant-bills/" +
-                this.fullPaymentForm.invoiceID,
-              {
-                data: {
-                  paymentStatus: "Waiting Review",
-                },
-              }
-            )
-            .then((res) => {
-            })
-            .catch((error) => {
-              console.error("Error updating invoice status:", error);
-            });
-
-          if (this.fileFullPayment.length != 0) {
-            let formData = new FormData();
-            formData.append("files", this.fileFullPayment);
-            formData.append("refId", String(resp.data.data.id));
-            formData.append(
-              "ref",
-              "api::tenant-evidence-payment.tenant-evidence-payment"
-            );
-            formData.append("field", "evidence");
-
-            axios
-              .post("https://api.resguru.app/api/upload", formData, {
-                headers: {
-                  "Content-Type": "multipart/form-data",
-                },
-              })
-              .then((result) => {
-              })
-              .catch((error) => {
-                console.log(error);
-              });
-          }
-        })
-        .catch((error) => {
-          const errorMessage = this.$errMsg(error, 'บันทึกข้อมูล');
-          this.$showNotification("danger", errorMessage);
-        })
-        .finally(() => {
-          this.getInvoice();
-          this.getEvidence();
-          this.$showNotification("#3A89CB", "สร้างการชำระเงินสำเร็จ");
-        });
-      this.createFullpayment = false;
-      // alert("Full payment is created")
-    },
     updateRoomInvoice(inData) {
       let name = "saveButton" + inData.id;
       document.getElementById(name).setAttribute("disabled", "");
@@ -2236,17 +2051,9 @@ export default {
     isRowExpanded(list, id) {
       return list.includes(id);
     },
-    createPartial() {
-      const partialAmount = this.toMoney(this.partialPaymentForm.amount);
-      if (!(partialAmount > 0)) {
+    savePayment() {
+      if (!(this.toMoney(this.partialPaymentForm.amount) > 0)) {
         this.$showNotification("danger", "กรุณาระบุยอดชำระ");
-        return;
-      }
-      if (partialAmount >= this.totalRemaining) {
-        this.$showNotification(
-          "danger",
-          `ชำระบางส่วนต้องน้อยกว่ายอดคงเหลือ (${this.totalRemaining} บาท) ถ้าชำระครบให้เลือก "ชำระเงิน"`
-        );
         return;
       }
       // Validate required fields
@@ -2282,11 +2089,15 @@ export default {
         })
         .then((resp) => {
 
-          for (let j = 0; j < this.userUnpaidInvoice.length; j++) {
+          // Every bill that still owes money waits for the review of this slip.
+          const unpaid = (this.userInvoice || []).filter(
+            (invoice) => billOwed(invoice.attributes || {}) > 0
+          );
+          for (let j = 0; j < unpaid.length; j++) {
             axios
               .put(
                 "https://api.resguru.app/api/tenant-bills/" +
-                  this.userUnpaidInvoice[j].id,
+                  unpaid[j].id,
                 {
                   data: {
                     paymentStatus: "Waiting Review",
@@ -2325,17 +2136,18 @@ export default {
               });
           }
         })
-        .finally(() => {
-          this.getInvoice();
-          this.getEvidence();
-          this.$showNotification("#3A89CB", "สร้างการชำระเงินสำเร็จ");
+        .then(() => {
+          this.$showNotification("#3A89CB", "บันทึกการชำระเงินสำเร็จ");
         })
         .catch((error) => {
           const errorMessage = this.$errMsg(error, 'บันทึกข้อมูล');
           this.$showNotification("danger", errorMessage);
+        })
+        .finally(() => {
+          this.getInvoice();
+          this.getEvidence();
         });
       this.createPartialPayment = false;
-      // alert("Partial payment is created")
     },
     // Query filter that limits a list to the room's current contract (or to the room
     // when it has none).
@@ -2412,9 +2224,6 @@ export default {
     // },
     setUploadFilePayment() {
       this.filePartialPayment = this.$refs.PartialPayment.files[0];
-    },
-    setUploadFileFullPayment() {
-      this.fileFullPayment = this.$refs.FullPayment.files[0];
     },
     // updateEvidence() {
     //     axios.put('https://api.resguru.app/api/tenant-evidence-payments/' + this.userEvidencePayment[0].id, {
