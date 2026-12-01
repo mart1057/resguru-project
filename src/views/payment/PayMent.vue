@@ -482,7 +482,7 @@
                       สร้างบิลเดือนนี้
                     </vs-option>
                     <vs-option label="ชำระเงิน" value="Partial Payment">
-                      ชำระบางส่วน
+                      ชำระเงิน
                     </vs-option>
                   </vs-select>
 
@@ -1162,6 +1162,15 @@ export default {
         this.partialPaymentForm.paymentType = "Bank";
         this.partialPaymentForm.accountBankName =
           `${tenantUser.firstName || ""} ${tenantUser.lastName || ""}`.trim();
+        // Never keep the previous room's values; date and time start at "now".
+        const now = new Date();
+        const two = (value) => String(value).padStart(2, "0");
+        this.partialPaymentForm.bankName = "";
+        this.partialPaymentForm.paymentDate = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+        this.partialPaymentForm.paymentTime = `${two(now.getHours())}:${two(now.getMinutes())}`;
+        this.file = [];
+        // Put the row menu back to "เลือกเมนู" so it can be picked again.
+        this.$nextTick(() => this.$set(bill, "lastEvent", ""));
         this.createPartialPayment = true;
       } else if (menu_option === "CreateInvoice") {
         if (!this.canGenerateCurrentMonthInvoice(roomdata)) {
@@ -1211,18 +1220,28 @@ export default {
         });
     },
     createPartial() {
-      let valit = this.validateCreateForm("part");
-      if (valit == false) {
-        this.$showNotification(
-          "danger",
-          "Please filled out all necessary information"
-        );
+      const form = this.partialPaymentForm;
+      const missing = (message) => {
+        this.$showNotification("danger", message);
         return false;
+      };
+      if (!form.invoiceID || !form.userID || !form.building || !form.roomID) {
+        return missing("ข้อมูลบิลไม่ครบ กรุณาปิดหน้าต่างแล้วเลือกห้องใหม่");
       }
-      if (!this.partialPaymentForm.paymentDate || !this.partialPaymentForm.paymentTime) {
-        this.$showNotification("danger", "กรุณาระบุ วันที่ชำระ และ เวลา");
-        return false;
+      // A bank is only needed for a bank transfer.
+      if (form.paymentType === "Bank" && (!form.bankName || form.bankName === "0")) {
+        return missing("กรุณาเลือกชื่อธนาคาร");
       }
+      if (!String(form.accountBankName || "").trim()) {
+        return missing("กรุณากรอกชื่อบัญชีธนาคาร");
+      }
+      if (!form.paymentDate || !form.paymentTime) {
+        return missing("กรุณาระบุ วันที่ชำระ และ เวลา");
+      }
+      // The API needs seconds ("HH:mm:ss"); the time box gives "HH:mm", which it
+      // rejected with 400 "Invalid time format" - saving here always failed.
+      const paymentTime =
+        form.paymentTime.length === 5 ? `${form.paymentTime}:00` : form.paymentTime;
       const partialAmount = Number(this.partialPaymentForm.amount);
       if (!(partialAmount > 0)) {
         this.$showNotification("danger", "กรุณาระบุยอดชำระ");
@@ -1236,11 +1255,11 @@ export default {
             // bankName = the bank picked in the dialog; payerName = who transferred.
             // (They were swapped, and accountBankName is not in the schema so the
             // bank was dropped by the API.)
-            bankName: this.partialPaymentForm.bankName,
+            bankName: form.paymentType === "Bank" ? form.bankName : "",
             payerName: this.partialPaymentForm.accountBankName,
             amount: this.partialPaymentForm.amount,
             paymentDate: this.partialPaymentForm.paymentDate,
-            paymentTime: this.partialPaymentForm.paymentTime,
+            paymentTime,
             building: this.partialPaymentForm.building,
             room: this.partialPaymentForm.roomID,
             paymentType: this.partialPaymentForm.paymentType,
@@ -1299,23 +1318,6 @@ export default {
           this.getfloor();
         });
       this.createPartialPayment = false;
-    },
-    validateCreateForm(type) {
-      if (type == "part") {
-        if (
-          this.partialPaymentForm.invoiceID == "" ||
-          this.partialPaymentForm.userID == "" ||
-          this.partialPaymentForm.accountBankName == "" ||
-          this.partialPaymentForm.bankName == "" ||
-          this.partialPaymentForm.amount == "" ||
-          this.partialPaymentForm.building == "" ||
-          this.partialPaymentForm.roomID == ""
-        ) {
-          return false;
-        } else {
-          return true;
-        }
-      }
     },
     normalizeTenantBillRecord(record) {
       if (!record) return null;
