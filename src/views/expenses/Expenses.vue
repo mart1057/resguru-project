@@ -479,7 +479,7 @@
                 <!-- <div class="w-[100%] h-[1px]  mt-[24px] mb-[14px] bg-gray-200 border-0 dark:bg-gray-700"></div> -->
                 <div class="pl-[20px] pr-[20px] mt-[24px]">
                     <div>
-                        <div class="text-custom text-[14px] text-[#003765]">ประเภทรายจ่าย</div>
+                        <div class="text-custom text-[14px] text-[#003765]">ประเภทรายจ่าย <span class="text-[#D54769]">*</span></div>
                         <div class="flex  items-center">
                             <select placeholder="Select"  class="w-[200px] h-[32px] border rounded-[12px] pl-[8px] pr-[8px]" v-model="expenseTypeValue">
                                 <option v-for="expenseType in expenseType" :key="expenseType.id"
@@ -489,9 +489,11 @@
                             </select>
                             <div class="ml-[8px]" v-if="isOtherExpenseType()">
                                 <input class="h-[36px] w-[100%] ml-[8px] bg-[#F3F8FD] rounded-[12px]  flex justify-start"
-                                    type="input" v-model="title" />
+                                    type="input" v-model="title" :class="{'border border-[#D54769]': fieldErrors.title}" @input="$delete(fieldErrors,'title')" />
                             </div>
                         </div>
+                        <div v-if="fieldErrors.expenseType" class="text-[12px] text-[#D54769] mt-[2px]">{{ fieldErrors.expenseType }}</div>
+                        <div v-if="fieldErrors.title" class="text-[12px] text-[#D54769] mt-[2px]">{{ fieldErrors.title }}</div>
                     </div>
                     <div class="mt-[8px]">
                         <div class="text-custom text-[14px] text-[#003765]">หมายเหตุ</div>
@@ -499,13 +501,15 @@
                             v-model="remark" />
                     </div>
                     <div class="mt-[14px]">
-                        <div class="text-custom text-[14px] text-[#003765]">จำนวนเงิน (บาท)</div>
+                        <div class="text-custom text-[14px] text-[#003765]">จำนวนเงิน (บาท) <span class="text-[#D54769]">*</span></div>
                         <input class="h-[36px] w-[100%] bg-[#F3F8FD] rounded-[12px]  flex justify-start" type="input"
-                            v-model="amount" />
+                            v-model="amount" :class="{'border border-[#D54769]': fieldErrors.amount}" @input="$delete(fieldErrors,'amount')" />
+                        <div v-if="fieldErrors.amount" class="text-[12px] text-[#D54769] mt-[2px]">{{ fieldErrors.amount }}</div>
                     </div>
                     <div class="mt-[14px]">
-                        <div class="text-custom text-[14px] text-[#003765]">วันที่</div>
+                        <div class="text-custom text-[14px] text-[#003765]">วันที่ <span class="text-[#D54769]">*</span></div>
                         <DateField class="w-[100%]" v-model="date" />
+                        <div v-if="fieldErrors.date" class="text-[12px] text-[#D54769] mt-[2px]">{{ fieldErrors.date }}</div>
                     </div>
                     <div class="mt-[14px]">
                         <div class="text-custom text-[14px] text-[#003765]">หลักฐานการจ่ายเงิน</div>
@@ -585,9 +589,10 @@
                         </select>
                     </div>
                     <div class="mt-[8px]">
-                        <div class="text-custom text-[14px] text-[#003765]">หัวข้อ</div>
+                        <div class="text-custom text-[14px] text-[#003765]">หัวข้อ <span class="text-[#D54769]">*</span></div>
                         <input class="h-[36px] w-[100%] bg-[#F3F8FD] rounded-[12px]  flex justify-start" type="input"
-                            v-model="title" />
+                            v-model="title" :class="{'border border-[#D54769]': fieldErrors.title}" @input="$delete(fieldErrors,'title')" />
+                        <div v-if="fieldErrors.title" class="text-[12px] text-[#D54769] mt-[2px]">{{ fieldErrors.title }}</div>
                     </div>
                     <div class="mt-[8px]">
                         <div class="text-custom text-[14px] text-[#003765]">หมายเหตุ</div>
@@ -595,13 +600,15 @@
                             v-model="remark" />
                     </div>
                     <div class="mt-[14px]">
-                        <div class="text-custom text-[14px] text-[#003765]">จำนวนเงิน (บาท)</div>
+                        <div class="text-custom text-[14px] text-[#003765]">จำนวนเงิน (บาท) <span class="text-[#D54769]">*</span></div>
                         <input class="h-[36px] w-[100%] bg-[#F3F8FD] rounded-[12px]  flex justify-start" type="input"
-                            v-model="amount" />
+                            v-model="amount" :class="{'border border-[#D54769]': fieldErrors.amount}" @input="$delete(fieldErrors,'amount')" />
+                        <div v-if="fieldErrors.amount" class="text-[12px] text-[#D54769] mt-[2px]">{{ fieldErrors.amount }}</div>
                     </div>
                     <div class="mt-[14px]">
-                        <div class="text-custom text-[14px] text-[#003765]">วันที่</div>
+                        <div class="text-custom text-[14px] text-[#003765]">วันที่ <span class="text-[#D54769]">*</span></div>
                         <DateField class="w-[100%]" v-model="date" />
+                        <div v-if="fieldErrors.date" class="text-[12px] text-[#D54769] mt-[2px]">{{ fieldErrors.date }}</div>
                     </div>
                     <div class="mt-[14px]">
                         <div class="text-custom text-[14px] text-[#003765]">หลักฐาน</div>
@@ -648,6 +655,7 @@ export default {
         return {
             tab: 1,
             create: false,
+            fieldErrors: {},
             popup_filter: false,
             data2: [0, 0, 0, 0],
             label2: [],
@@ -911,7 +919,26 @@ export default {
                 })
         },
         parseIncomeRemark,
+        validateEntry(kind) {
+            const errors = {};
+            if (kind === 'expense') {
+                if (!this.expenseTypeValue) errors.expenseType = 'กรุณาเลือกประเภทรายจ่าย';
+                if (this.isOtherExpenseType() && !String(this.title || '').trim()) errors.title = 'กรุณากรอกหัวข้อรายจ่าย';
+            } else if (!String(this.title || '').trim()) {
+                errors.title = 'กรุณากรอกหัวข้อ';
+            }
+            const amt = Number(String(this.amount).replace(/,/g, ''));
+            if (this.amount === '' || this.amount === null || isNaN(amt) || amt <= 0) errors.amount = 'กรุณากรอกจำนวนเงินเป็นตัวเลขมากกว่า 0';
+            if (!this.date) errors.date = 'กรุณาเลือกวันที่';
+            this.fieldErrors = errors;
+            if (Object.keys(errors).length) {
+                this.$showNotification('danger', 'กรุณากรอกข้อมูลให้ครบถ้วน: ' + Object.values(errors).join(', '));
+                return false;
+            }
+            return true;
+        },
         createExpense() {
+            if (!this.validateEntry('expense')) return;
             axios.post(`https://api.resguru.app/api/building-expenses`, {
                 data: {
                     title: this.title,
@@ -970,6 +997,7 @@ export default {
             });
         },
         createIncome() {
+            if (!this.validateEntry('income')) return;
             const category = this.incomeCategoryValue || this.incomeCategories[0];
             const encodedRemark = `[${category}] ${this.remark || ''}`.trim();
 
