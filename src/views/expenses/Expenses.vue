@@ -173,7 +173,7 @@
                         </div>
                     </div>
                     <div class="h-[36px] w-[132px] bg-[#003765] flex cursor-pointer  justify-center rounded-[12px] mt-[12px]"
-                        @click="create = true">
+                        @click="create = true; fieldErrors = {}">
 
                         <div class="flex justify-center items-center">
                             <svg width="14" height="13" viewBox="0 0 14 13" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -183,7 +183,7 @@
                             </svg>
                         </div>
 
-                        <div @click="create = true"
+                        <div @click="create = true; fieldErrors = {}"
                             class="text-white font-bold ml-[8px]   flex justify-center items-center">{{ tab == 1 ? 'เพิ่มรายรับ' : 'เพิ่มรายจ่าย' }}</div>
 
                     </div>
