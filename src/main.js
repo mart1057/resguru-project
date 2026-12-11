@@ -111,6 +111,20 @@ axios.interceptors.response.use(
   },
   (error) => {
     if (error && error.config && error.config.__busy) busyEnd()
+    // Strapi answers 401 to ANY request carrying a stale/invalid JWT, even on
+    // routes that need no login. A token left over from an old session made
+    // every save fail with "session expired". Drop the bad token and retry
+    // the write once without it; if the backend really requires a login it
+    // answers 401/403 again and the normal error message shows.
+    const cfg = error && error.config
+    if (cfg && error.response && error.response.status === 401 && !cfg.__retriedNoToken &&
+        cfg.headers && cfg.headers.Authorization && !/\/api\/(auth|users)(\/|\?|$)/.test(String(cfg.url || ''))) {
+      cfg.__retriedNoToken = true
+      store.commit('setJwt', '')
+      delete cfg.headers.Authorization
+      if (cfg.headers.common) delete cfg.headers.common.Authorization
+      return axios(cfg)
+    }
     return Promise.reject(error)
   }
 )
